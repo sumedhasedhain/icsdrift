@@ -317,13 +317,16 @@ td {
 .jog.iana {
   border-top: 3px dashed var(--iana);
 }
-.reading {
-  top: 0.15rem;
-  padding: 0 0.25rem;
-  margin: 0 0.35rem;
-  background: var(--paper);
+/* In the flow and free to wrap, so that a wide font makes the row higher and not the column fuller. */
+.lane > .reading {
+  position: relative;
+  display: block;
+  width: fit-content;
+  padding: 0.15rem 0.25rem 0;
+  border: solid transparent;
+  border-width: 0 0.35rem;
+  background: var(--paper) padding-box;
   line-height: 1.2;
-  white-space: nowrap;
   z-index: 1;
 }
 .reading small {
@@ -380,12 +383,12 @@ td {
   .lane {
     min-height: 3.9rem;
   }
-  .reading {
-    left: 0 !important;
-    right: auto !important;
-    top: auto;
-    bottom: 0.1rem;
-    margin: 0;
+  .lane {
+    padding-top: 1.1rem;
+  }
+  .lane > .reading {
+    margin: 0 !important;
+    border-width: 0;
     font-size: 0.87rem;
   }
   .reading small {

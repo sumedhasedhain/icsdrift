@@ -15,6 +15,8 @@ const state = {
   source: undefined,
   zones: [],
   data: undefined,
+  /** The source that `data` came from. */
+  shown: undefined,
   selected: 0,
   limit: PAGE,
 };
@@ -58,7 +60,8 @@ async function load(selected = state.selected) {
     // A slower, older request must not replace a newer result.
     if (id !== request) return false;
     state.data = data;
-    if (selected !== state.selected) state.limit = PAGE;
+    if (selected !== state.selected || state.source !== state.shown) state.limit = PAGE;
+    state.shown = state.source;
     state.selected = selected;
     showError();
     render();
@@ -73,10 +76,8 @@ async function load(selected = state.selected) {
 
 async function openSource(source) {
   state.source = source;
-  state.selected = 0;
-  state.limit = PAGE;
   $('from').value = '';
-  if (!(await load())) return;
+  if (!(await load(0))) return;
   if (state.zones.length > 0) return;
   // Begin with the zones the file is about, then the viewer's own.
   const own = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -344,29 +345,28 @@ function lane(reading, before, date) {
   }
 
   const time = (local) =>
-    `${local.slice(11, 16)}${local.slice(0, 10) === date ? '' : ` on ${local.slice(5, 10)}`}`;
-  const other = [
-    reading.ianaLocal && time(reading.ianaLocal),
-    reading.ianaEnd && `ends ${time(reading.ianaEnd)}`,
-  ]
-    .filter(Boolean)
-    .join(', ');
+    local.slice(0, 10) === date
+      ? [local.slice(11, 16)]
+      : [`${local.slice(11, 16)} on `, el('span', { className: 'date' }, local.slice(5, 10))];
   const label = el(
     'span',
     { className: 'reading' },
-    time(reading.local),
+    ...time(reading.local),
     ' ',
     el('small', {}, reading.offset ?? ''),
-    other && el('span', { className: 'other' }, `IANA ${other}`),
   );
+  if (reading.ianaLocal)
+    label.append(el('span', { className: 'other' }, 'IANA ', ...time(reading.ianaLocal)));
+  if (reading.ianaEnd)
+    label.append(el('span', { className: 'other' }, 'IANA ends ', ...time(reading.ianaEnd)));
   // Put the label on the side of the pen that has room, clear of the event's length.
   const right = Math.max(at, reading.ianaLocal ? position(reading.ianaLocal) : 0);
   const left = Math.min(at, reading.ianaLocal ? position(reading.ianaLocal) : 100);
-  if (right > 55) label.style.right = `${100 - left}%`;
+  if (right > 55) label.style.margin = `0 ${100 - left}% 0 auto`;
   else {
     const end =
       reading.end?.slice(0, 10) === reading.local.slice(0, 10) ? position(reading.end) : at;
-    label.style.left = `${Math.max(right, end)}%`;
+    label.style.marginLeft = `${end > 55 ? right : Math.max(right, end)}%`;
   }
   node.append(label);
   return node;

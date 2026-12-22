@@ -7,7 +7,7 @@ An assessment of version 0.1.
 - **Use in CI on generated .ics files.** Exit codes, JSON and SARIF are covered by tests. The SARIF output was validated once against the 2.1.0 JSON schema.
 - **Expansion of daily, weekly, monthly and yearly rules.** Checked against 39 examples printed in RFC 5545 and 600 random rules expanded by python-dateutil.
 - **Time zones.** Checked against Python's zoneinfo on 1,200 clock readings near transitions in 20 zones, including half-hour changes and a skipped day.
-- **Untrusted files.** Fuzz tests feed it random bytes and damaged calendars. Size, work and output are bounded, and tests run five files made to be slow.
+- **Untrusted files.** Fuzz tests feed it random bytes and damaged calendars. Size, work and output are bounded, and tests run six files made to be slow.
 
 ## Know before you rely on it
 

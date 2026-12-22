@@ -89,8 +89,8 @@ test('opens a file, and shows calendar text as text', async ({ page }) => {
   expect(alerts).toEqual([]);
 });
 
-test('shows an end that IANA puts at another time', async ({ page }) => {
-  // New York with the rules from before 2007: on 8 March 2026 the file has no DST yet.
+/** New York with the rules from before 2007: on 8 March 2026 the file has no DST yet. */
+const nightShift = () => {
   const block = (name: string, start: string, rule: string, from: string, to: string) => [
     `BEGIN:${name}`,
     `DTSTART:${start}`,
@@ -99,26 +99,70 @@ test('shows an end that IANA puts at another time', async ({ page }) => {
     `TZOFFSETTO:${to}`,
     `END:${name}`,
   ];
-  await upload(
-    page,
-    'night.ics',
-    ics(
-      'BEGIN:VTIMEZONE',
-      'TZID:America/New_York',
-      ...block('STANDARD', '19671029T020000', 'BYMONTH=10;BYDAY=-1SU', '-0400', '-0500'),
-      ...block('DAYLIGHT', '19870405T020000', 'BYMONTH=4;BYDAY=1SU', '-0500', '-0400'),
-      'END:VTIMEZONE',
-      'BEGIN:VEVENT',
-      'UID:1',
-      'DTSTAMP:20260101T000000Z',
-      'SUMMARY:Night shift',
-      'DTSTART;TZID=America/New_York:20260307T220000',
-      'DTEND;TZID=America/New_York:20260308T060000',
-      'END:VEVENT',
-    ),
+  return ics(
+    'BEGIN:VTIMEZONE',
+    'TZID:America/New_York',
+    ...block('STANDARD', '19671029T020000', 'BYMONTH=10;BYDAY=-1SU', '-0400', '-0500'),
+    ...block('DAYLIGHT', '19870405T020000', 'BYMONTH=4;BYDAY=1SU', '-0500', '-0400'),
+    'END:VTIMEZONE',
+    'BEGIN:VEVENT',
+    'UID:1',
+    'DTSTAMP:20260101T000000Z',
+    'SUMMARY:Night shift',
+    'DTSTART;TZID=America/New_York:20260307T220000',
+    'DTEND;TZID=America/New_York:20260308T060000',
+    'END:VEVENT',
   );
+};
+
+test('shows an end that IANA puts at another time', async ({ page }) => {
+  await upload(page, 'night.ics', nightShift());
   await expect(page.getByText('disagrees with IANA about the end of the event')).toBeVisible();
   await expect(row(page, '2026-03-07')).toContainText('IANA ends 06:00 on 03-08');
+});
+
+for (const font of ['', 'Verdana, "DejaVu Sans", sans-serif'])
+  for (const width of [1280, 390])
+    test(`labels stay in their column at ${width} px${font && ' in a wide font'}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 800 });
+      const check = async () => {
+        if (font) await page.evaluate((f) => (document.documentElement.style.fontFamily = f), font);
+        const outside = await page.evaluate(() =>
+          [...document.querySelectorAll('.reading')].flatMap((label) => {
+            const [a, b] = [label, label.closest('td')!].map((e) => e.getBoundingClientRect());
+            const fits =
+              a!.left >= b!.left - 1 &&
+              a!.right <= b!.right + 1 &&
+              a!.top >= b!.top - 1 &&
+              a!.bottom <= b!.bottom + 1;
+            return fits ? [] : [label.textContent];
+          }),
+        );
+        expect(outside).toEqual([]);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+          width,
+        );
+      };
+      await check();
+      for (const name of ['Release call', 'Backup window']) {
+        await page.getByRole('button', { name }).click();
+        await expect(page.getByRole('heading', { name })).toBeVisible();
+        await check();
+      }
+      await upload(page, 'night.ics', nightShift());
+      await expect(page.getByRole('heading', { name: 'Night shift' })).toBeVisible();
+      await check();
+    });
+
+test('a file that cannot be opened leaves the event on screen as it was', async ({ page }) => {
+  await page.getByRole('button', { name: /Release call/ }).click();
+  await expect(page.getByRole('heading', { name: 'Release call' })).toBeVisible();
+  await upload(page, 'large.ics', Buffer.alloc(5 * 1024 * 1024 + 1, 65));
+  await expect(page.getByRole('alert')).toContainText('larger than 5 MB');
+  await page.getByLabel('Fold unchanged rows').uncheck();
+  await expect(page.getByRole('heading', { name: 'Release call' })).toBeVisible();
 });
 
 test('empty and broken files are explained', async ({ page }) => {

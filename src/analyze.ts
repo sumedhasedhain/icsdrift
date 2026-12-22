@@ -192,10 +192,11 @@ function checkCalendar(
 
   // Events by UID, with the changed occurrences of a series kept beside it.
   const byUid = new Map<string, { all: Component[]; master?: Component; changes: Component[] }>();
+  const hasMethod = first(calendar, 'METHOD') !== undefined;
   const components = calendar.children.filter((c) => c.name === 'VEVENT');
   for (const event of components) {
     budget.spend(EVENT_COST + event.properties.length * PROPERTY_COST);
-    checkEventProperties(event, calendar, report);
+    checkEventProperties(event, hasMethod, report);
     const uid = first(event, 'UID')?.value.trim() ?? '';
     const group = byUid.get(uid) ?? { all: [], changes: [] };
     byUid.set(uid, group);
@@ -252,9 +253,9 @@ function requireOnce(
   }
 }
 
-function checkEventProperties(event: Component, calendar: Component, report: Report): void {
+function checkEventProperties(event: Component, hasMethod: boolean, report: Report): void {
   // DTSTART may be left out only when the calendar has a METHOD (RFC 5545 3.6.1).
-  const start = first(calendar, 'METHOD') ? [] : ['DTSTART'];
+  const start = hasMethod ? [] : ['DTSTART'];
   requireOnce(
     event,
     ['UID', 'DTSTAMP', ...start],

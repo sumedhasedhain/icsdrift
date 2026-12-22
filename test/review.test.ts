@@ -53,6 +53,13 @@ bounded('many END lines without a BEGIN inside deep nesting', () => [
   repeat(300_000, () => 'END:B'),
 ]);
 
+bounded('many calendar properties and many events', () => [
+  ...calendar().slice(0, 3),
+  repeat(800_000, () => 'X:'),
+  repeat(90_000, () => 'BEGIN:VEVENT\nEND:VEVENT'),
+  'END:VCALENDAR',
+]);
+
 bounded('many time zones and many occurrences', () => [
   ...calendar().slice(0, 3),
   repeat(30_000, (i) =>
