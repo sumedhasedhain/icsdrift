@@ -152,6 +152,7 @@ export interface Row {
   end?: string;
   /** Local time for a client that uses IANA data instead of the file's VTIMEZONE. */
   ianaLocal?: string;
+  ianaOffset?: string;
   ianaUtc?: string;
   /** Milliseconds from the file's reading to IANA's. */
   drift?: number;
@@ -191,6 +192,7 @@ export function toRow(o: Occurrence, zone: Zone | undefined, allDay: boolean): R
     }),
     ...(drift !== 0 && {
       ianaLocal: format(o.iana!.utc + offsetAt(o.iana!.utc)),
+      ianaOffset: formatOffset(offsetAt(o.iana!.utc)),
       ianaUtc: formatIso(o.iana!.utc),
       drift,
     }),
@@ -254,7 +256,7 @@ export function expandText(results: FileResult[], range: Range): string {
         const end = row.end?.startsWith(row.local.slice(0, 10)) ? row.end.slice(11) : row.end;
         const notes = [
           row.drift &&
-            `IANA: ${row.ianaLocal} (${formatSpan(row.drift)} ${row.drift > 0 ? 'later' : 'earlier'})`,
+            `IANA: ${row.ianaLocal} ${row.ianaOffset} (${formatSpan(row.drift)} ${row.drift > 0 ? 'later' : 'earlier'})`,
           row.kind === 'gap' && `written ${row.written}, skipped by DST`,
           row.kind === 'overlap' && 'happens twice, first taken',
           row.source === 'RECURRENCE-ID' && 'changed occurrence',

@@ -11,7 +11,7 @@ An assessment of version 0.1.
 
 ## Know before you rely on it
 
-- **It has not been tested against real calendar clients.** Statements about clients rest on RFC 5545, its errata and Microsoft's published import rules. "Clients that use IANA data" describes a kind of client, not a list of products.
+- **It has not been tested against real calendar clients.** The rules rest on RFC 5545 and its errata. Where an explanation says what software "may" do, that is a consequence of the text, not an observation of a product. "Clients that use IANA data" describes a kind of client, not a list of products.
 - **A finding compares two sets of data; it does not say which is right.** For future dates, a government may change the rules after either was published. Node's version decides the IANA data; every report names it.
 - **A definition with a name that is not IANA is not compared.** That includes the Windows names written by some Outlook and Exchange versions. The finding `tzid-not-iana` says so.
 - **Only VEVENT is examined.** Tasks, journals and alarms are parsed and otherwise ignored.

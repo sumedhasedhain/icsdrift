@@ -55,6 +55,8 @@ export interface Occurrence {
   /** The time is earlier than anything the file's VTIMEZONE defines. */
   uncovered?: true;
   source: 'DTSTART' | 'RRULE' | 'RDATE' | 'RECURRENCE-ID';
+  /** The value this start comes from. RDATE and RECURRENCE-ID may bring a zone of their own. */
+  from: Moment;
   cancelled?: true;
 }
 
@@ -79,14 +81,14 @@ export interface Analysis {
   events: EventReport[];
 }
 
-interface Zones {
+export interface Zones {
   tzid: string;
   file?: EmbeddedZone;
   iana?: Zone;
 }
 
 /** A date or date-time property value together with what is known about its zone. */
-interface Moment {
+export interface Moment {
   value: DateValue;
   timing: Timing;
   zones?: Zones;
@@ -199,7 +201,7 @@ function checkCalendar(
 
   for (const zone of definitions.values()) {
     const times = reports.flatMap((r) =>
-      r.tzid === zone.name ? r.occurrences.flatMap((o) => o.utc ?? []) : [],
+      r.occurrences.flatMap((o) => (o.from.zones?.file === zone ? (o.utc ?? []) : [])),
     );
     if (times.length === 0) continue;
     const [from, to] = times.reduce(
@@ -380,6 +382,7 @@ function checkEvent(
       ...(located ?? { kind: 'ok' }),
       ...length?.(wall, located, from),
       source,
+      from,
     };
   };
 
@@ -643,7 +646,7 @@ function expandRule(
         `UNTIL ends the series before the occurrence at ${formatWall(dropped)}, which is on the same date.`,
       );
   }
-  if (rule.until && last <= end) return { text, complete: true };
+  if (count === rule.count || (rule.until && last <= end)) return { text, complete: true };
   return { text, complete: false, stoppedAt: end };
 }
 
@@ -780,6 +783,7 @@ function applyExceptions(
       ...(located ?? { kind: 'ok' }),
       ...readLength(component, moment, ctx)?.(moment.value.wall, located, moment),
       source: 'RECURRENCE-ID',
+      from: moment,
     };
     if (first(component, 'STATUS')?.value.trim().toUpperCase() === 'CANCELLED')
       replacement.cancelled = true;
@@ -793,18 +797,41 @@ function applyExceptions(
   return [...result, ...changed.values()];
 }
 
-/** Findings that summarise all occurrences of an event. */
-function reportOccurrences(occurrences: Occurrence[], start: Moment, { report }: Context): void {
-  const at = start.at;
-  const tzid = start.zones?.tzid ?? '';
-  const total = occurrences.length;
+/** Findings that summarise the occurrences of an event, separately for each zone they are in. */
+function reportOccurrences(all: Occurrence[], start: Moment, { report }: Context): void {
+  const byZone = new Map<Zones, Occurrence[]>();
+  for (const o of all) {
+    const { zones } = o.from;
+    if (!zones) continue; // Dates, floating times and UTC cannot go wrong this way.
+    const group = byZone.get(zones);
+    if (group) group.push(o);
+    else byZone.set(zones, [o]);
+  }
+  for (const [zones, occurrences] of byZone)
+    reportZone(
+      occurrences,
+      all.length,
+      zones,
+      zones === start.zones ? start.at : occurrences[0]!.from.at,
+      report,
+    );
+}
+
+function reportZone(
+  occurrences: Occurrence[],
+  total: number,
+  zones: Zones,
+  at: Position,
+  report: Report,
+): void {
+  const { tzid } = zones;
   const share = (n: number) => (total === 1 ? 'The event' : `${n} of ${total} occurrences`);
 
   const drifting = occurrences.filter(drifts);
   if (drifting[0]) {
     const { wall, utc, iana } = drifting[0];
     const shift = iana!.utc - utc!;
-    const line = start.zones?.file?.component.line;
+    const line = zones.file?.component.line;
     report(
       'vtimezone-drift',
       at,
@@ -832,7 +859,7 @@ function reportOccurrences(occurrences: Occurrence[], start: Moment, { report }:
   const gaps = occurrences.filter((o) => kindOf(o) === 'gap');
   if (gaps[0]) {
     const { utc } = gaps[0].iana ?? (gaps[0] as Resolved);
-    const zone = start.zones?.iana ?? start.zones?.file;
+    const zone = zones.iana ?? zones.file;
     const shown = zone ? formatWall(utc + zone.offsetAt(utc)) : '';
     report(
       'time-in-gap',

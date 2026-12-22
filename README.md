@@ -2,7 +2,7 @@
 
 Finds the calendar-file bugs that make meetings appear at the wrong time.
 
-An `.ics` file can pass every syntax check and still put a meeting an hour off for half of its guests. icsdrift expands the events in the file and compares what the file says with what the IANA time zone does on those dates.
+An `.ics` file can pass every syntax check and still put a meeting an hour off for some of its guests. icsdrift expands the events in the file and compares what the file says with what the IANA time zone does on those dates.
 
 It is for developers who generate invitations and calendar feeds.
 
@@ -74,7 +74,7 @@ $ icsdrift expand public/sample.ics --tz Europe/London --from 2026-03-03 --count
   Transatlantic planning (line 38)
   America/New_York, offsets from the file's VTIMEZONE; shown in Europe/London
     Tue 2026-03-03 14:00 - 14:45 +00:00
-    Tue 2026-03-10 14:00 - 14:45 +00:00   IANA: 2026-03-10 13:00 (1 h earlier)
+    Tue 2026-03-10 14:00 - 14:45 +00:00   IANA: 2026-03-10 13:00 +00:00 (1 h earlier)
 ```
 
 `expand` always exits with 0 for a readable file, and says on standard error if the file has errors.

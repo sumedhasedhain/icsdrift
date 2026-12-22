@@ -517,3 +517,52 @@ test('many changed occurrences without their series do not take quadratic time',
   run(calendar().slice(0, 3).concat(newYork, lines, 'END:VCALENDAR'));
   assert.ok(performance.now() - started < 10_000);
 });
+
+test('findings name the zone of the occurrence, not that of the series', () => {
+  const berlin = newYork.map((l) =>
+    l
+      .replace('America/New_York', 'Europe/Berlin')
+      .replace('20071104T020000', '20071028T030000')
+      .replace('20070311T020000', '20070325T020000')
+      .replace('BYMONTH=11;BYDAY=1SU', 'BYMONTH=10;BYDAY=-1SU')
+      .replace('BYMONTH=3;BYDAY=2SU', 'BYMONTH=3;BYDAY=-1SU')
+      .replace('-0400', '+0200')
+      .replace('-0500', '+0100'),
+  );
+  const moved = change(';TZID=Europe/Berlin:20200309T090000', `DTSTART${NY}20200310T090000`);
+  const lines = calendar(
+    ...berlin,
+    ...oldNewYork,
+    ...vevent('DTSTART;TZID=Europe/Berlin:20200302T090000', 'RRULE:FREQ=WEEKLY;COUNT=4'),
+    ...moved,
+  );
+  const a = run(lines);
+  assert.deepEqual(rules(a), ['vtimezone-drift']);
+  const { message, line } = a.findings[0]!;
+  const oldZone = lines.lastIndexOf('BEGIN:VTIMEZONE') + 1;
+  assert.match(message, new RegExp(`^1 of 4 occurrences: the VTIMEZONE on line ${oldZone} `));
+  assert.equal(lines[line - 1], `DTSTART${NY}20200310T090000`);
+});
+
+test('a skipped hour in a changed occurrence of a UTC series names its zone', () => {
+  const a = run(
+    calendar(
+      ...newYork,
+      ...vevent('DTSTART:20200301T140000Z', 'RRULE:FREQ=WEEKLY;COUNT=2'),
+      ...change(':20200308T140000Z', `DTSTART${NY}20200308T023000`),
+    ),
+  );
+  assert.match(
+    only(a, 'time-in-gap').message,
+    /1 of 2 .* does not exist in America\/New_York, .* as 2020-03-08 03:30\.$/,
+  );
+});
+
+test('a series that COUNT ends just before the horizon is complete', () => {
+  const event = (n: number) =>
+    ny(`DTSTART${NY}20200106T090000`, `RRULE:FREQ=YEARLY;COUNT=${n}`).events[0]!;
+  assert.equal(event(5).occurrences.length, 5);
+  assert.equal(event(5).complete, true);
+  assert.equal(event(6).occurrences.length, 5);
+  assert.equal(event(6).complete, false);
+});

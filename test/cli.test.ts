@@ -116,7 +116,7 @@ test('expand: zones, range and the IANA reading', () => {
   assert.equal(status, 0);
   assert.match(
     stdout,
-    /Tue 2026-03-10 14:00 - 14:45 \+00:00 {3}IANA: 2026-03-10 13:00 \(1 h earlier\)/,
+    /Tue 2026-03-10 14:00 - 14:45 \+00:00 {3}IANA: 2026-03-10 13:00 \+00:00 \(1 h earlier\)/,
   );
   const { files, shownIn } = JSON.parse(
     cli(['expand', sample, '--tz', 'Asia/Kathmandu', '--format', 'json', '--count', '2']).stdout,
@@ -125,6 +125,13 @@ test('expand: zones, range and the IANA reading', () => {
   assert.equal(files[0].events[0].occurrences.length, 2);
   assert.equal(files[0].events[0].occurrences[0].local, '2026-02-03 19:45');
   assert.equal(files[0].events[0].more, true);
+});
+
+test('expand: without --tz, both readings carry their own offset', () => {
+  assert.match(
+    cli(['expand', sample, '--from', '2026-03-10', '--count', '1']).stdout,
+    /2026-03-10 09:00 - 09:45 -05:00 {3}IANA: 2026-03-10 09:00 -04:00 \(1 h earlier\)/,
+  );
 });
 
 test('explain: one rule, or all of them', () => {
