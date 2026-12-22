@@ -1,0 +1,64 @@
+$ icsdrift expand public/sample.ics --tz Europe/London --from 2026-03-03 --count 5
+public/sample.ics
+
+  Transatlantic planning (line 38)
+  America/New_York, offsets from the file's VTIMEZONE; shown in Europe/London
+    Tue 2026-03-03 14:00 - 14:45 +00:00
+    Tue 2026-03-10 14:00 - 14:45 +00:00   IANA: 2026-03-10 13:00 (1 h earlier)
+    Tue 2026-03-17 14:00 - 14:45 +00:00   IANA: 2026-03-17 13:00 (1 h earlier)
+    Tue 2026-03-24 14:00 - 14:45 +00:00   IANA: 2026-03-24 13:00 (1 h earlier)
+    Tue 2026-03-31 15:00 - 15:45 +01:00   IANA: 2026-03-31 14:00 (1 h earlier)
+    ...
+
+  Release call (line 46)
+  UTC; shown in Europe/London
+    Thu 2026-03-05 15:00 - 15:30 +00:00
+    Thu 2026-03-12 15:00 - 15:30 +00:00
+    Thu 2026-03-19 15:00 - 15:30 +00:00
+    Thu 2026-03-26 15:00 - 15:30 +00:00
+    Thu 2026-04-02 16:00 - 16:30 +01:00
+    ...
+
+  Backup window (line 54)
+  Europe/Berlin, offsets from the file's VTIMEZONE; shown in Europe/London
+    Sun 2026-03-22 01:30 - 02:00 +00:00
+    Mon 2026-03-23 01:30 - 02:00 +00:00
+    Tue 2026-03-24 01:30 - 02:00 +00:00
+    Wed 2026-03-25 01:30 - 02:00 +00:00
+    Thu 2026-03-26 01:30 - 02:00 +00:00
+    ...
+
+  Design review (line 62)
+  Europe/Berlin, offsets from the file's VTIMEZONE; shown in Europe/London
+    Wed 2026-03-04 13:00 - 14:00 +00:00
+    Wed 2026-03-11 13:00 - 14:00 +00:00
+    Wed 2026-03-18 13:00 - 14:00 +00:00
+    Wed 2026-03-25 13:00 - 14:00 +00:00
+    Wed 2026-04-01 13:00 - 14:00 +01:00
+    ...
+
+  Send invoices (line 71)
+  Europe/Berlin, offsets from the file's VTIMEZONE; shown in Europe/London
+    Tue 2026-03-31 09:00 - 09:30 +01:00
+    Sun 2026-05-31 09:00 - 09:30 +01:00
+    Fri 2026-07-31 09:00 - 09:30 +01:00
+    Mon 2026-08-31 09:00 - 09:30 +01:00
+    Sat 2026-10-31 09:00 - 09:30 +00:00
+    ...
+
+  Team breakfast (line 79)
+  floating time, the same clock reading everywhere
+    Tue 2026-03-10 08:30 - 09:30
+
+  Retrospective (line 86)
+  Europe/Berlin, offsets from the file's VTIMEZONE; shown in Europe/London
+    Fri 2026-03-06 10:00 - 11:00 +00:00
+    Fri 2026-03-20 10:00 - 11:00 +00:00
+    Fri 2026-04-03 10:00 - 11:00 +01:00
+    Fri 2026-04-17 10:00 - 11:00 +01:00
+    Fri 2026-05-01 10:00 - 11:00 +01:00
+    ...
+
+IANA tzdata 2026b
+2 error(s) found in the input. Run "icsdrift check" for details.
+(exit code 0)

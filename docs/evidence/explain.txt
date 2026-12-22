@@ -1,0 +1,14 @@
+$ icsdrift explain vtimezone-drift
+vtimezone-drift (error)
+The embedded VTIMEZONE disagrees with IANA at the event dates
+
+RFC 5545 makes the embedded definition authoritative, but some clients look the TZID up
+in their own time zone database instead. When the two disagree, people in the same
+meeting see different times. Typical causes are a definition with outdated DST rules, or
+one that only covers a single year.
+
+Fix: Regenerate the VTIMEZONE from current tz data for the years the event covers, or
+use a TZID whose IANA rules match what you mean.
+
+Reference: RFC 5545 section 3.6.5; RFC 7809 (time zones by reference)
+(exit code 0)

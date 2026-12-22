@@ -31,7 +31,7 @@ export interface Options {
 
 export const MAX_BYTES = 5 * 1024 * 1024;
 const MAX_FINDINGS = 1000;
-const WORK_LIMIT = 20_000_000;
+const WORK_LIMIT = 60_000_000;
 const OCCURRENCE_COST = 100;
 
 export const defaultOptions = (): Options => ({
@@ -128,7 +128,8 @@ export function analyze(bytes: Uint8Array, options: Options): Analysis {
 
   const budget = new Budget(WORK_LIMIT);
   for (const root of parse(bytes, report)) {
-    if (root.name === 'VCALENDAR') events.push(...checkCalendar(root, options, budget, report));
+    if (root.name === 'VCALENDAR')
+      for (const event of checkCalendar(root, options, budget, report)) events.push(event);
     else report('structure', root, `${root.name} is outside BEGIN:VCALENDAR.`);
   }
   if (omitted.length > 0) {
@@ -163,35 +164,36 @@ function checkCalendar(
   }
   const ctx: Context = { options, budget, report, zones: zoneTable(definitions, report) };
 
-  const byUid = new Map<string, Component[]>();
+  // Events by UID, with the changed occurrences of a series kept beside it.
+  const byUid = new Map<string, { all: Component[]; master?: Component; changes: Component[] }>();
   const components = calendar.children.filter((c) => c.name === 'VEVENT');
   for (const event of components) {
     checkEventProperties(event, calendar, report);
-    const uid = first(event, 'UID')?.value.trim();
-    if (!uid) continue;
-    const siblings = byUid.get(uid);
-    if (siblings) siblings.push(event);
-    else byUid.set(uid, [event]);
+    const uid = first(event, 'UID')?.value.trim() ?? '';
+    const group = byUid.get(uid) ?? { all: [], changes: [] };
+    byUid.set(uid, group);
+    group.all.push(event);
+    if (first(event, 'RECURRENCE-ID')) group.changes.push(event);
+    else group.master ??= event;
   }
 
   const reports: EventReport[] = [];
   let unchecked = 0;
   for (const event of components) {
-    const uid = first(event, 'UID')?.value.trim();
-    const siblings = (uid && byUid.get(uid)) || [event];
-    const master = siblings.find((c) => !first(c, 'RECURRENCE-ID'));
+    const uid = first(event, 'UID')?.value.trim() ?? '';
+    const { all: siblings, master, changes } = byUid.get(uid)!;
+    // Events without a UID have nothing in common.
+    const grouped = uid !== '';
     // Changed occurrences are read together with the event they belong to.
-    if (first(event, 'RECURRENCE-ID') && master) continue;
-    const overrides =
-      event === master ? siblings.filter((c) => first(c, 'RECURRENCE-ID')) : ([] as Component[]);
+    if (grouped && master && first(event, 'RECURRENCE-ID')) continue;
     try {
-      const result = checkEvent(event, overrides, ctx);
+      const result = checkEvent(event, grouped && event === master ? changes : [], ctx);
       if (result) reports.push(result);
-      if (event === siblings[0] || event === master) checkDuplicates(siblings, ctx);
+      if (grouped && event === (master ?? siblings[0])) checkDuplicates(siblings, ctx);
     } catch (error) {
       if (!(error instanceof LimitError)) throw error;
       if (unchecked++ === 0)
-        report('not-evaluated', event, `Not checked from here on: ${error.message}.`);
+        report('not-evaluated', event, `Not checked from here on: ${error.message}.`, 'error');
     }
   }
 

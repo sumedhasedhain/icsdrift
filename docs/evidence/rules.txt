@@ -1,0 +1,36 @@
+$ icsdrift explain
+error    vtimezone-drift          The embedded VTIMEZONE disagrees with IANA at the event dates
+warning  vtimezone-uncovered      The embedded VTIMEZONE starts after the event
+error    vtimezone-invalid        A VTIMEZONE cannot be evaluated
+warning  vtimezone-offset-chain   TZOFFSETFROM does not match the offset before the change
+error    tzid-unresolved          A TZID has no VTIMEZONE and is not an IANA name
+warning  tzid-no-vtimezone        A TZID has no VTIMEZONE in the file
+info     tzid-not-iana            The TZID is not an IANA name, so its VTIMEZONE was not compared
+error    tzid-on-utc              TZID is given on a UTC time or a date
+warning  floating-time            The event has a floating time
+warning  utc-recurrence           A repeating event is fixed to UTC
+warning  time-in-gap              An occurrence falls in a skipped hour
+info     time-ambiguous           An occurrence falls in a repeated hour
+warning  dtstart-not-in-rule      DTSTART is not an occurrence of its own RRULE
+error    until-type               UNTIL has a different form from DTSTART
+info     until-drops-last-day     UNTIL is on a day with an occurrence, but earlier than it
+warning  until-before-start       UNTIL is before DTSTART
+warning  short-month-skip         The rule skips months or years without that date
+info     unbounded-recurrence     The event repeats forever
+warning  empty-recurrence         Every occurrence is excluded
+error    exdate-no-match          An EXDATE removes nothing
+error    recurrence-id-no-match   A RECURRENCE-ID matches no occurrence
+error    end-before-start         The event does not end after it starts
+error    end-type                 DTEND has a different form from DTSTART
+error    duplicate-uid            Two events share a UID
+warning  multiple-rrule           The event has more than one RRULE
+error    invalid-rrule            The RRULE is not valid
+warning  not-evaluated            Part of the file was not checked
+error    missing-property         A required property is missing
+error    duplicate-property       A property that may occur once occurs again
+error    invalid-value            A value does not have the right form
+warning  text-escape              Text contains an unknown escape
+error    structure                Components are not nested correctly
+error    bad-line                 A line is not a property
+warning  line-format              Lines do not follow the content line format
+(exit code 0)

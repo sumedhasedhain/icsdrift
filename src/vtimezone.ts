@@ -16,6 +16,9 @@ interface Observance {
   dates: number[];
 }
 
+/** Onsets are kept in memory, so they cost more than the days examined to find them. */
+const ONSET_COST = 50;
+
 interface Onset {
   utc: number;
   from: number;
@@ -85,6 +88,7 @@ export class EmbeddedZone implements Zone {
         )
           break;
         if (++n > count) break;
+        this.#budget.spend(ONSET_COST);
         walls.add(wall);
       }
     }

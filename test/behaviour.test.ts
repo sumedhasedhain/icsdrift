@@ -497,7 +497,7 @@ test('rules that cannot be expanded are never silent', () => {
 });
 
 test('a hostile file stops at the work limit with a finding', () => {
-  const heavy = Array.from({ length: 300 }, (_, i) =>
+  const heavy = Array.from({ length: 600 }, (_, i) =>
     vevent(
       `DTSTART${NY}20200101T000000`,
       'RRULE:FREQ=DAILY;BYHOUR=0,1,2,3,4,5,6,7,8,9,10,11,12',
@@ -506,5 +506,14 @@ test('a hostile file stops at the work limit with a finding', () => {
   const started = performance.now();
   const a = run(calendar(...newYork, ...heavy));
   assert.ok(find(a, 'not-evaluated').some((f) => /work limit/.test(f.message)));
-  assert.ok(performance.now() - started < 20_000);
+  assert.ok(performance.now() - started < 30_000);
+});
+
+test('many changed occurrences without their series do not take quadratic time', () => {
+  const lines = Array.from({ length: 20_000 }, () =>
+    change(`${NY}20200106T090000`, `DTSTART${NY}20200106T090000`),
+  ).flat();
+  const started = performance.now();
+  run(calendar().slice(0, 3).concat(newYork, lines, 'END:VCALENDAR'));
+  assert.ok(performance.now() - started < 10_000);
 });

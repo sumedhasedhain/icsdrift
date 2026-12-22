@@ -1,0 +1,24 @@
+$ icsdrift check public/sample.ics --as-of 2026-01-01
+public/sample.ics
+  42:31   error    vtimezone-drift
+          5 of 46 occurrences: the VTIMEZONE on line 4 disagrees with IANA. First on 2026-03-10
+          09:00: the file gives 2026-03-10T14:00:00Z (-05:00), IANA gives 2026-03-10T13:00:00Z
+          (-04:00). Clients that use IANA data show it 1 h earlier.
+  50:9    warning  utc-recurrence
+          The event repeats at 15:00 UTC all year, so its local time changes with DST.
+  58:28   warning  time-in-gap
+          1 of 14 occurrences: 2026-03-29 02:30 does not exist in Europe/Berlin, because clocks
+          skip it. RFC 5545 reads it as 2026-03-29 03:30.
+  69:27   error    exdate-no-match
+          EXDATE 2026-04-01 15:00 does not equal the start of any occurrence. The occurrence on
+          that day starts at 14:00.
+  77:1    warning  short-month-skip
+          Day 31 does not exist in Feb, Apr, Jun, Sep, Nov; nothing happens then.
+  83:9    warning  floating-time
+          2026-03-10 08:30 has no Z and no TZID, so the event happens at that clock time in each
+          viewer's own zone.
+
+1 file, 7 events: 2 errors, 4 warnings, 0 info
+Checked against IANA tzdata 2026b. Repeating events followed for 5 years after 2026-01-01 or their start.
+Run "icsdrift explain RULE" for the reason and the fix.
+(exit code 1)
