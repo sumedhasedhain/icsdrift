@@ -127,7 +127,10 @@ test('RDATE and a UTC UNTIL in VTIMEZONE are honoured', () => {
 });
 
 test('vtimezone-uncovered: the example in RFC 5545 section 4 and its erratum 3740', () => {
-  const event = vevent('DTSTART;TZID=America/New_York:19980312T083000', 'DTEND;TZID=America/New_York:19980312T093000');
+  const event = vevent(
+    'DTSTART;TZID=America/New_York:19980312T083000',
+    'DTEND;TZID=America/New_York:19980312T093000',
+  );
   const block = (kind: string, start: string, from: string, to: string, rule: string[] = []) => [
     `BEGIN:${kind}`,
     `DTSTART:${start}`,
@@ -179,7 +182,10 @@ test('vtimezone-invalid', () => {
   ];
   for (const [from, to, message] of broken) {
     const a = run(
-      calendar(...newYork.map((l) => (l === from ? to : l)), ...vevent(`DTSTART${NY}20200106T090000`)),
+      calendar(
+        ...newYork.map((l) => (l === from ? to : l)),
+        ...vevent(`DTSTART${NY}20200106T090000`),
+      ),
     );
     assert.match(only(a, 'vtimezone-invalid').message, message);
     // The event is still placed with IANA data, and the missing definition is reported.
@@ -204,7 +210,9 @@ test('TZID problems', () => {
 
 test('floating-time and utc-recurrence', () => {
   assert.deepEqual(rules(ny('DTSTART:20200106T090000')), ['floating-time']);
-  assert.deepEqual(rules(ny('DTSTART:20200106T140000Z', 'RRULE:FREQ=WEEKLY;COUNT=3')), ['utc-recurrence']);
+  assert.deepEqual(rules(ny('DTSTART:20200106T140000Z', 'RRULE:FREQ=WEEKLY;COUNT=3')), [
+    'utc-recurrence',
+  ]);
   assert.deepEqual(rules(ny('DTSTART:20200106T140000Z')), []);
   assert.deepEqual(rules(ny('DTSTART;VALUE=DATE:20200106', 'RRULE:FREQ=WEEKLY;COUNT=3')), []);
 });
@@ -215,11 +223,17 @@ test('time-in-gap: the occurrence is moved, kept and counted (erratum 4271)', ()
   assert.equal(a.events[0]!.occurrences.length, 3);
   assert.equal(gap!.kind, 'gap');
   assert.equal(formatIso(gap!.utc!), '2020-03-08T07:30:00Z');
-  assert.match(only(a, 'time-in-gap').message, /^1 of 3 .*2020-03-08 02:30 .* reads it as 2020-03-08 03:30\.$/);
+  assert.match(
+    only(a, 'time-in-gap').message,
+    /^1 of 3 .*2020-03-08 02:30 .* reads it as 2020-03-08 03:30\.$/,
+  );
 });
 
 test('occurrences that a gap moves onto each other are listed once, in order of time', () => {
-  const a = ny(`DTSTART${NY}20200308T010000`, 'RRULE:FREQ=DAILY;BYHOUR=1,2,3;BYMINUTE=0,30;UNTIL=20200308T235959Z');
+  const a = ny(
+    `DTSTART${NY}20200308T010000`,
+    'RRULE:FREQ=DAILY;BYHOUR=1,2,3;BYMINUTE=0,30;UNTIL=20200308T235959Z',
+  );
   // 02:00 and 02:30 become 03:00 and 03:30, which the rule also generates.
   assert.deepEqual(
     a.events[0]!.occurrences.map((o) => formatIso(o.utc!).slice(11, 16)),
@@ -245,7 +259,11 @@ test('gaps are found with the embedded definition when the zone is not IANA', ()
 test('dtstart-not-in-rule: DTSTART is kept and counts towards COUNT', () => {
   const a = ny(`DTSTART${NY}20200107T090000`, 'RRULE:FREQ=WEEKLY;BYDAY=MO;COUNT=3');
   assert.match(only(a, 'dtstart-not-in-rule').message, /first date that does is 2020-01-13/);
-  assert.deepEqual(walls(a.events[0]!), ['2020-01-07 09:00', '2020-01-13 09:00', '2020-01-20 09:00']);
+  assert.deepEqual(walls(a.events[0]!), [
+    '2020-01-07 09:00',
+    '2020-01-13 09:00',
+    '2020-01-20 09:00',
+  ]);
   const never = ny(`DTSTART${NY}20200107T090000`, 'RRULE:FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=30');
   assert.match(only(never, 'dtstart-not-in-rule').message, /generates no occurrence/);
 });
@@ -279,7 +297,10 @@ test('UNTIL is compared as an instant across a DST change', () => {
 
 test('until-drops-last-day and until-before-start', () => {
   const a = ny(`DTSTART${NY}20200106T090000`, 'RRULE:FREQ=WEEKLY;UNTIL=20200120T000000Z');
-  assert.match(only(a, 'until-drops-last-day').message, /before the occurrence at 2020-01-20 09:00/);
+  assert.match(
+    only(a, 'until-drops-last-day').message,
+    /before the occurrence at 2020-01-20 09:00/,
+  );
   const b = ny(`DTSTART${NY}20200106T090000`, 'RRULE:FREQ=WEEKLY;UNTIL=20190101T000000Z');
   only(b, 'until-before-start');
   assert.equal(b.events[0]!.occurrences.length, 1);
@@ -320,17 +341,20 @@ test('an EXDATE far beyond the horizon is looked up, not guessed', () => {
   const good = ny(...forever, `EXDATE${NY}20400109T090000`);
   assert.deepEqual(rules(good), ['unbounded-recurrence']);
   only(ny(...forever, `EXDATE${NY}20400110T090000`), 'exdate-no-match');
-  const capped = run(
-    calendar(...newYork, ...vevent(...forever, `EXDATE${NY}20400110T090000`)),
-    { maxOccurrences: 20 },
-  );
+  const capped = run(calendar(...newYork, ...vevent(...forever, `EXDATE${NY}20400110T090000`)), {
+    maxOccurrences: 20,
+  });
   assert.deepEqual(find(capped, 'exdate-no-match'), []);
   assert.equal(find(capped, 'not-evaluated').length, 2);
 });
 
 test('empty-recurrence', () => {
   only(
-    ny(`DTSTART${NY}20200106T090000`, 'RRULE:FREQ=WEEKLY;COUNT=2', `EXDATE${NY}20200106T090000,20200113T090000`),
+    ny(
+      `DTSTART${NY}20200106T090000`,
+      'RRULE:FREQ=WEEKLY;COUNT=2',
+      `EXDATE${NY}20200106T090000,20200113T090000`,
+    ),
     'empty-recurrence',
   );
 });
@@ -357,11 +381,16 @@ test('RDATE adds occurrences, including periods with their own length', () => {
 test('DTEND gives an exact length, DURATION in days a nominal one (3.8.5.3)', () => {
   const start = `DTSTART${NY}20200301T090000`;
   const ends = (length: string) =>
-    ny(start, length, 'RRULE:FREQ=WEEKLY;COUNT=2').events[0]!.occurrences.map((o) => formatWall(o.endWall!));
+    ny(start, length, 'RRULE:FREQ=WEEKLY;COUNT=2').events[0]!.occurrences.map((o) =>
+      formatWall(o.endWall!),
+    );
   // The second occurrence, on 7-8 March for a start on 7 March, would cross the change; use a week.
   assert.deepEqual(ends(`DTEND${NY}20200308T000000`), ['2020-03-08 00:00', '2020-03-15 00:00']);
   const crossing = (length: string) =>
-    formatWall(ny(`DTSTART${NY}20200229T090000`, length, 'RRULE:FREQ=WEEKLY;COUNT=2').events[0]!.occurrences[1]!.endWall!);
+    formatWall(
+      ny(`DTSTART${NY}20200229T090000`, length, 'RRULE:FREQ=WEEKLY;COUNT=2').events[0]!
+        .occurrences[1]!.endWall!,
+    );
   assert.equal(crossing(`DTEND${NY}20200301T090000`), '2020-03-08 10:00');
   assert.equal(crossing('DURATION:P1D'), '2020-03-08 09:00');
 });
@@ -369,7 +398,8 @@ test('DTEND gives an exact length, DURATION in days a nominal one (3.8.5.3)', ()
 test('end-before-start compares instants', () => {
   only(ny(`DTSTART${NY}20200106T090000`, `DTEND${NY}20200106T080000`), 'end-before-start');
   assert.equal(
-    only(ny(`DTSTART${NY}20200106T090000`, `DTEND${NY}20200106T090000`), 'end-before-start').severity,
+    only(ny(`DTSTART${NY}20200106T090000`, `DTEND${NY}20200106T090000`), 'end-before-start')
+      .severity,
     'warning',
   );
   only(ny('DTSTART;VALUE=DATE:20200106', 'DTEND;VALUE=DATE:20200106'), 'end-before-start');
@@ -406,11 +436,19 @@ test('RECURRENCE-ID replaces one occurrence', () => {
   );
   assert.deepEqual(a.findings, []);
   assert.equal(a.events.length, 1);
-  assert.deepEqual(walls(a.events[0]!), ['2020-01-06 09:00', '2020-01-14 11:00', '2020-01-20 15:00']);
+  assert.deepEqual(walls(a.events[0]!), [
+    '2020-01-06 09:00',
+    '2020-01-14 11:00',
+    '2020-01-20 15:00',
+  ]);
   assert.equal(a.events[0]!.occurrences[2]!.cancelled, true);
 
   const b = run(
-    calendar(...newYork, ...series, ...change(`${NY}20200113T110000`, `DTSTART${NY}20200113T110000`)),
+    calendar(
+      ...newYork,
+      ...series,
+      ...change(`${NY}20200113T110000`, `DTSTART${NY}20200113T110000`),
+    ),
   );
   assert.match(only(b, 'recurrence-id-no-match').message, /starts at 09:00/);
   assert.equal(b.events[0]!.occurrences.length, 4);
@@ -460,9 +498,10 @@ test('rules that cannot be expanded are never silent', () => {
 
 test('a hostile file stops at the work limit with a finding', () => {
   const heavy = Array.from({ length: 300 }, (_, i) =>
-    vevent(`DTSTART${NY}20200101T000000`, 'RRULE:FREQ=DAILY;BYHOUR=0,1,2,3,4,5,6,7,8,9,10,11,12').map((l) =>
-      l.replace('UID:1', `UID:${i}`),
-    ),
+    vevent(
+      `DTSTART${NY}20200101T000000`,
+      'RRULE:FREQ=DAILY;BYHOUR=0,1,2,3,4,5,6,7,8,9,10,11,12',
+    ).map((l) => l.replace('UID:1', `UID:${i}`)),
   ).flat();
   const started = performance.now();
   const a = run(calendar(...newYork, ...heavy));

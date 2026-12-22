@@ -62,7 +62,8 @@ export function checkText(results: FileResult[], options: Options): string {
       `${plural(error, 'error')}, ${plural(warning, 'warning')}, ${info} info`,
     `Checked against IANA tzdata ${TZDATA}. Repeating events followed for ${plural(options.years, 'year')} after ${formatDate(options.asOf)} or their start.`,
   );
-  if (error + warning + info > 0) out.push('Run "icsdrift explain RULE" for the reason and the fix.');
+  if (error + warning + info > 0)
+    out.push('Run "icsdrift explain RULE" for the reason and the fix.');
   return out.join('\n');
 }
 
@@ -252,7 +253,8 @@ export function expandText(results: FileResult[], range: Range): string {
       for (const row of rows) {
         const end = row.end?.startsWith(row.local.slice(0, 10)) ? row.end.slice(11) : row.end;
         const notes = [
-          row.drift && `IANA: ${row.ianaLocal} (${formatSpan(row.drift)} ${row.drift > 0 ? 'later' : 'earlier'})`,
+          row.drift &&
+            `IANA: ${row.ianaLocal} (${formatSpan(row.drift)} ${row.drift > 0 ? 'later' : 'earlier'})`,
           row.kind === 'gap' && `written ${row.written}, skipped by DST`,
           row.kind === 'overlap' && 'happens twice, first taken',
           row.source === 'RECURRENCE-ID' && 'changed occurrence',

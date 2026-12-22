@@ -96,9 +96,7 @@ export const UTC: Zone = { name: 'UTC', offsetAt: () => 0 };
  * Names that Node's Intl accepts as aliases although they are not in the IANA database. They are
  * ambiguous in real files (IST is India, Israel or Ireland), so they must not pass as IANA names.
  */
-const IANA_THREE_LETTER = new Set(
-  'CET EET EST GMT HST MET MST PRC ROC ROK UCT UTC WET'.split(' '),
-);
+const IANA_THREE_LETTER = new Set('CET EET EST GMT HST MET MST PRC ROC ROK UCT UTC WET'.split(' '));
 
 const zones = new Map<string, Zone | undefined>();
 

@@ -109,7 +109,8 @@ function readFiles(files: string[]): { file: string; bytes: Uint8Array }[] {
   return files.map((file) => {
     try {
       const inside = relative(process.cwd(), file);
-      const name = isAbsolute(file) && !inside.startsWith('..') && !isAbsolute(inside) ? inside : file;
+      const name =
+        isAbsolute(file) && !inside.startsWith('..') && !isAbsolute(inside) ? inside : file;
       return { file: file === '-' ? 'stdin' : name, bytes: readInput(file) };
     } catch (error) {
       const { code, message } = error as NodeJS.ErrnoException;
@@ -184,7 +185,12 @@ async function main(argv: string[]): Promise<number> {
     const port = wholeNumber('port', values.port, 65535) ?? 4104;
     readFiles(args); // Report an unreadable file now rather than in the browser.
     // Files are read again for each request, so that reloading the page shows the current content.
-    const server = await serve({ port, files: args, load: (file) => readFiles([file])[0]!, options });
+    const server = await serve({
+      port,
+      files: args,
+      load: (file) => readFiles([file])[0]!,
+      options,
+    });
     console.log(`icsdrift viewer: http://127.0.0.1:${port}\nPress Ctrl+C to stop.`);
     await new Promise<void>((resolve) => {
       process.once('SIGINT', () => server.close(() => resolve()));
@@ -193,7 +199,8 @@ async function main(argv: string[]): Promise<number> {
   }
 
   if (args.length === 0) throw new UsageError(`${command} needs at least one file.`);
-  const formats = command === 'check' ? (['text', 'json', 'sarif'] as const) : (['text', 'json'] as const);
+  const formats =
+    command === 'check' ? (['text', 'json', 'sarif'] as const) : (['text', 'json'] as const);
   const format = oneOf<string>('format', values.format ?? 'text', formats);
   const threshold = oneOf('fail-on', values['fail-on'] ?? 'error', [...SEVERITIES, 'never']);
   const zone = values.tz === undefined ? undefined : ianaZone(values.tz);
@@ -224,7 +231,12 @@ async function main(argv: string[]): Promise<number> {
   else if (format === 'sarif') console.log(json(checkSarif(results)));
   else console.log(checkText(results, options));
   if (threshold === 'never') return 0;
-  return reaches(results.flatMap((r) => r.findings), threshold as Severity) ? 1 : 0;
+  return reaches(
+    results.flatMap((r) => r.findings),
+    threshold as Severity,
+  )
+    ? 1
+    : 0;
 }
 
 // A closed pipe ("icsdrift check big.ics | head") is not an error.

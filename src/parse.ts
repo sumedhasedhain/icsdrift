@@ -18,6 +18,8 @@ export interface Component extends Position {
   name: string;
   properties: Property[];
   children: Component[];
+  /** Line of the matching END, or of the END that closed it by force. */
+  endLine?: number;
 }
 
 /**
@@ -90,7 +92,9 @@ function close(stack: Component[], end: Property, report: Report): void {
     report('structure', end, `END:${name} has no matching BEGIN:${name}.`);
     return;
   }
-  for (const open of stack.splice(index).slice(1).reverse())
+  const closed = stack.splice(index);
+  for (const component of closed) component.endLine = end.line;
+  for (const open of closed.slice(1).reverse())
     report('structure', open, `BEGIN:${open.name} is not closed before END:${name}.`);
 }
 

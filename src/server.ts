@@ -4,6 +4,7 @@ import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import { analyze, MAX_BYTES } from './analyze.ts';
 import type { Occurrence, Options } from './analyze.ts';
 import { selectRows, toRow, TZDATA, VERSION } from './output.ts';
+import { RULES } from './rules.ts';
 import { ianaZone, parseDateValue } from './time.ts';
 import type { Zone } from './time.ts';
 
@@ -74,7 +75,11 @@ export function serve({ port, files, load, options }: ServeOptions): Promise<Ser
     if (request.method === 'GET' && found) {
       send(response, 200, ...found);
     } else if (request.method === 'GET' && url.pathname === '/api/files') {
-      send(response, 200, JSON.stringify({ version: VERSION, tzdata: TZDATA, files }));
+      send(
+        response,
+        200,
+        JSON.stringify({ version: VERSION, tzdata: TZDATA, files, rules: RULES }),
+      );
     } else if (request.method === 'GET' && url.pathname === '/api/analysis') {
       const name = files[Number(url.searchParams.get('file') ?? NaN)];
       if (name === undefined) throw new RequestError(404, 'There is no such file.');
@@ -113,10 +118,10 @@ export function serve({ port, files, load, options }: ServeOptions): Promise<Ser
     return {
       findings,
       events: events.slice(0, 500).map((event) => {
-        const { uid, summary, line, timing, tzid, zoneSource, rrule } = event;
+        const { uid, summary, line, endLine, timing, tzid, zoneSource, rrule } = event;
         const { rows, shown, more } = selectRows(event, range);
         return {
-          ...{ uid, summary, line, timing, tzid, zoneSource, rrule, more },
+          ...{ uid, summary, line, endLine, timing, tzid, zoneSource, rrule, more },
           rows: rows.map((row, i) => ({
             ...row,
             readings: zones.map((zone) => reading(shown[i]!, zone, timing === 'date')),

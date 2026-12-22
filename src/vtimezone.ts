@@ -79,7 +79,10 @@ export class EmbeddedZone implements Zone {
       for (const wall of instances(rule, o.start, end + DAY, this.#budget)) {
         if (wall === o.start.wall) continue;
         // UNTIL must be UTC here. A local UNTIL is common and compared as local time.
-        if (until && (until.isUtc ? wall - o.from : wall) > until.wall + (until.isDate ? DAY - 1 : 0))
+        if (
+          until &&
+          (until.isUtc ? wall - o.from : wall) > until.wall + (until.isDate ? DAY - 1 : 0)
+        )
           break;
         if (++n > count) break;
         walls.add(wall);

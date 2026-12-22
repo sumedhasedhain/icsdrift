@@ -183,7 +183,9 @@ export function* instances(
       first = weekStart(startDay, rule.wkst) + k * step * 7 * DAY;
       const wanted = rule.byDay?.map((d) => d.day) ?? [weekday(startDay)];
       days = range(first, 7).filter(
-        (day) => wanted.includes(weekday(day)) && (!rule.byMonth || rule.byMonth.includes(new Date(day).getUTCMonth() + 1)),
+        (day) =>
+          wanted.includes(weekday(day)) &&
+          (!rule.byMonth || rule.byMonth.includes(new Date(day).getUTCMonth() + 1)),
       );
     } else if (rule.freq === 'MONTHLY') {
       const month = startYear * 12 + startMonth + k * step;

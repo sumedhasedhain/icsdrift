@@ -61,6 +61,7 @@ export interface Occurrence {
 export type Timing = 'date' | 'floating' | 'utc' | 'zoned' | 'unresolved';
 
 export interface EventReport extends Position {
+  endLine?: number;
   uid: string;
   summary: string;
   timing: Timing;
@@ -236,7 +237,11 @@ function checkEventProperties(event: Component, calendar: Component, report: Rep
   );
   const sequence = first(event, 'SEQUENCE');
   if (sequence && !/^\d{1,10}$/.test(sequence.value.trim()))
-    report('invalid-value', sequence.valueAt, `SEQUENCE "${sequence.value}" is not a whole number.`);
+    report(
+      'invalid-value',
+      sequence.valueAt,
+      `SEQUENCE "${sequence.value}" is not a whole number.`,
+    );
   const stamp = first(event, 'DTSTAMP');
   if (stamp && !parseDateValue(stamp.value.trim())?.isUtc)
     report('invalid-value', stamp.valueAt, `DTSTAMP "${stamp.value}" is not a UTC date-time.`);
@@ -435,6 +440,7 @@ function checkEvent(
     summary: unescapeText(first(event, 'SUMMARY')?.value ?? ''),
     line: event.line,
     column: event.column,
+    ...(event.endLine && { endLine: event.endLine }),
     timing: start.timing,
     ...(start.zones && { tzid: start.zones.file?.name ?? start.zones.tzid }),
     ...(start.timing === 'zoned' && { zoneSource: start.zones?.file ? 'file' : 'iana' }),
@@ -474,11 +480,7 @@ function readLength(event: Component, start: Moment, ctx: Context): Length | und
     ) {
       const form = { date: 'a date', floating: 'a floating time' } as Record<Timing, string>;
       const describe = (m: Moment) => form[m.timing] ?? 'a time with a zone';
-      report(
-        'end-type',
-        end.at,
-        `DTEND is ${describe(end)}, but DTSTART is ${describe(start)}.`,
-      );
+      report('end-type', end.at, `DTEND is ${describe(end)}, but DTSTART is ${describe(start)}.`);
       return undefined;
     }
     const [a, b] = [locate(start.value.wall, start), locate(end.value.wall, end)];
@@ -515,7 +517,11 @@ function readLength(event: Component, start: Moment, ctx: Context): Length | und
       return undefined;
     }
     if (start.timing === 'date' && duration.exact !== 0)
-      report('invalid-value', property.valueAt, 'The DURATION of an all-day event must be in days.');
+      report(
+        'invalid-value',
+        property.valueAt,
+        'The DURATION of an all-day event must be in days.',
+      );
     if (duration.days * DAY + duration.exact < 0)
       report('end-before-start', property.valueAt, `DURATION ${property.value} is negative.`);
     return nominal(duration.days, duration.exact);
@@ -676,8 +682,7 @@ function checkShortMonths(rule: Rule, start: Moment, at: Property, report: Repor
   if (rule.byDay || rule.byWeekNo || rule.byYearDay || rule.bySetPos) return;
   const startMonth = new Date(start.value.wall).getUTCMonth();
   let months: number[];
-  if (rule.freq === 'MONTHLY')
-    months = MONTHS.map((_, k) => (startMonth + k * rule.interval) % 12);
+  if (rule.freq === 'MONTHLY') months = MONTHS.map((_, k) => (startMonth + k * rule.interval) % 12);
   else if (rule.freq === 'YEARLY')
     months = rule.byMonthDay ? MONTHS.map((_, i) => i) : [startMonth];
   else return;
@@ -689,10 +694,18 @@ function checkShortMonths(rule: Rule, start: Moment, at: Property, report: Repor
   const days = rule.byMonthDay ?? [new Date(start.value.wall).getUTCDate()];
   const earliest = days.some((d) => d < 0) ? 0 : Math.min(...days);
   const lengthIn = (year: number, m: number) => new Date(Date.UTC(year, m + 1, 0)).getUTCDate();
-  const short = [...new Set(months)].sort((a, b) => a - b).filter((m) => lengthIn(2027, m) < earliest);
+  const short = [...new Set(months)]
+    .sort((a, b) => a - b)
+    .filter((m) => lengthIn(2027, m) < earliest);
   if (short.length > 0) {
-    const names = short.map((m) => (m === 1 && earliest === 29 ? 'Feb outside leap years' : MONTHS[m]));
-    report('short-month-skip', at, `Day ${earliest} does not exist in ${names.join(', ')}; nothing happens then.`);
+    const names = short.map((m) =>
+      m === 1 && earliest === 29 ? 'Feb outside leap years' : MONTHS[m],
+    );
+    report(
+      'short-month-skip',
+      at,
+      `Day ${earliest} does not exist in ${names.join(', ')}; nothing happens then.`,
+    );
   }
 }
 
@@ -749,7 +762,11 @@ function applyExceptions(
           `RECURRENCE-ID ${show(id)} does not equal the start of any occurrence.${explain(id)}`,
         );
     } else if (excluded.has(key)) {
-      report('recurrence-id-no-match', id.at, `The occurrence ${show(id)} is removed by an EXDATE.`);
+      report(
+        'recurrence-id-no-match',
+        id.at,
+        `The occurrence ${show(id)} is removed by an EXDATE.`,
+      );
     }
     const moment = readMoment(component, 'DTSTART', ctx);
     if (!moment) continue;
@@ -768,19 +785,14 @@ function applyExceptions(
   }
 
   const result: Occurrence[] = [];
-  for (const [key, o] of found)
-    if (!excluded.has(key) && !changed.has(key)) result.push(o);
+  for (const [key, o] of found) if (!excluded.has(key) && !changed.has(key)) result.push(o);
   if (result.length + changed.size === 0)
     report('empty-recurrence', start.at, 'EXDATE removes every occurrence of this event.');
   return [...result, ...changed.values()];
 }
 
 /** Findings that summarise all occurrences of an event. */
-function reportOccurrences(
-  occurrences: Occurrence[],
-  start: Moment,
-  { report }: Context,
-): void {
+function reportOccurrences(occurrences: Occurrence[], start: Moment, { report }: Context): void {
   const at = start.at;
   const tzid = start.zones?.tzid ?? '';
   const total = occurrences.length;

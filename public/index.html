@@ -1,1 +1,70 @@
-<!doctype html><title>x</title>
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <title>icsdrift viewer</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23f6f8f1'/%3E%3Cpath d='M5 0v6h5v10' fill='none' stroke='%231d5fa8' stroke-width='2'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <header class="bar">
+      <h1>icsdrift</h1>
+      <div class="source">
+        <label for="file">File</label>
+        <select id="file"></select>
+        <input id="open" type="file" accept=".ics,text/calendar" class="hidden" />
+        <label for="open" class="button">Open a file</label>
+      </div>
+      <p id="tzdata"></p>
+    </header>
+
+    <p id="error" role="alert" hidden></p>
+
+    <main id="main" aria-busy="true">
+      <section class="events" aria-labelledby="events-title">
+        <h2 id="events-title">Events</h2>
+        <ol id="events"></ol>
+        <div id="file-findings"></div>
+      </section>
+
+      <section class="event" aria-labelledby="event-title">
+        <h2 id="event-title" tabindex="-1">Reading the file</h2>
+        <p id="event-meta"></p>
+        <div id="findings"></div>
+
+        <form id="controls">
+          <div>
+            <span id="zones-label">Shown in</span>
+            <ul id="zones" aria-labelledby="zones-label"></ul>
+          </div>
+          <div>
+            <label for="zone">Add a zone</label>
+            <input id="zone" list="zone-names" placeholder="Asia/Tokyo" autocomplete="off" />
+            <datalist id="zone-names"></datalist>
+            <button>Add</button>
+          </div>
+          <div>
+            <label for="from">From</label>
+            <input id="from" type="date" />
+          </div>
+          <div>
+            <input id="changes" type="checkbox" checked />
+            <label for="changes">Fold unchanged rows</label>
+          </div>
+        </form>
+
+        <p class="legend">
+          <span><span class="key file"></span>what the file says</span>
+          <span><span class="key iana"></span>what IANA says, where it differs</span>
+        </p>
+        <div id="chart"></div>
+      </section>
+    </main>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>
