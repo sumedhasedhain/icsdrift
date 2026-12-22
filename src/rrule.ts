@@ -200,7 +200,7 @@ export function* instances(
     if (first - 3 * DAY > end || first > MAX_WALL) return;
 
     let set = days.flatMap((day) => times.map((time) => day + time));
-    budget.spend(1 + days.length + set.length);
+    budget.spend(PERIOD_COST[rule.freq] + set.length);
     if (rule.bySetPos) set = set.filter((_, i) => inList(rule.bySetPos!, i + 1, set.length));
     for (const wall of set) {
       if (wall > end) return;
@@ -208,6 +208,9 @@ export function* instances(
     }
   }
 }
+
+/** Roughly the days examined to expand one period. */
+const PERIOD_COST = { DAILY: 1, WEEKLY: 7, MONTHLY: 31, YEARLY: 100 };
 
 const MAX_WALL = wallOf(9999, 12, 31);
 
@@ -266,13 +269,20 @@ function monthDays(rule: Rule, first: number, startDayOfMonth: number): number[]
 function yearDays(rule: Rule, year: number, startDate: Date): number[] {
   const { byWeekNo, byYearDay, byDay } = rule;
   let { byMonth, byMonthDay } = rule;
-  let days = range(wallOf(year, 1, 1), yearLength(year));
+  let days: number[];
   if (byWeekNo) {
     const firstWeek = weekOne(year, rule.wkst);
     const weeks = (weekOne(year + 1, rule.wkst) - firstWeek) / (7 * DAY);
     days = range(firstWeek, weeks * 7).filter((_, i) =>
       inList(byWeekNo, Math.floor(i / 7) + 1, weeks),
     );
+  } else if (byMonth) {
+    days = [...byMonth]
+      .sort((a, b) => a - b)
+      .map((month) => wallOf(year, month, 1))
+      .flatMap((first) => range(first, monthLength(first)));
+  } else {
+    days = range(wallOf(year, 1, 1), yearLength(year));
   }
   // Whatever the rule leaves open comes from DTSTART.
   if (!byYearDay && !byMonthDay && !byDay) {
