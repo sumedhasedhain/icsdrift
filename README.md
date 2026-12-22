@@ -28,7 +28,8 @@ public/sample.ics
           09:00: the file gives 2026-03-10T14:00:00Z (-05:00), IANA gives 2026-03-10T13:00:00Z
           (-04:00). Clients that use IANA data show it 1 h earlier.
   50:9    warning  utc-recurrence
-          The event repeats at 15:00 UTC all year, so its local time changes with DST.
+          The event repeats at 15:00 UTC. In New York that is 10:00 on 2026-02-05 but 11:00 on
+          2026-03-12.
   58:28   warning  time-in-gap
           1 of 14 occurrences: 2026-03-29 02:30 does not exist in Europe/Berlin, because clocks
           skip it. RFC 5545 reads it as 2026-03-29 03:30.
@@ -91,18 +92,18 @@ $ icsdrift expand public/sample.ics --tz Europe/London --from 2026-03-03 --count
 
 `icsdrift explain` lists all 34 rules, and `icsdrift explain RULE` gives the reason, the fix and the section of the standard. The main ones:
 
-| Rule                                                        | Problem                                                                 |
-| ----------------------------------------------------------- | ----------------------------------------------------------------------- |
-| `vtimezone-drift`                                           | The VTIMEZONE in the file disagrees with IANA on the dates of the event |
-| `vtimezone-uncovered`                                       | The VTIMEZONE begins after the event                                    |
-| `utc-recurrence`                                            | A repeating event is fixed to UTC and moves by an hour with DST         |
-| `floating-time`                                             | A time with neither zone nor `Z`, different for each viewer             |
-| `time-in-gap`, `time-ambiguous`                             | A local time that a DST change skips or repeats                         |
-| `until-type`, `until-drops-last-day`                        | An `UNTIL` in the wrong form, or one that cuts off the last day         |
-| `dtstart-not-in-rule`                                       | A first occurrence that the rule does not generate                      |
-| `exdate-no-match`, `recurrence-id-no-match`                 | A cancellation or change that matches no occurrence                     |
-| `short-month-skip`                                          | "Monthly on the 31st" skips five months                                 |
-| `end-before-start`, `duplicate-uid`, `unbounded-recurrence` | As named                                                                |
+| Rule                                                        | Problem                                                                  |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `vtimezone-drift`                                           | The VTIMEZONE in the file disagrees with IANA on the dates of the event  |
+| `vtimezone-uncovered`                                       | The VTIMEZONE begins after the event                                     |
+| `utc-recurrence`                                            | A repeating event is fixed to UTC, and a DST change moves its local time |
+| `floating-time`                                             | A time with neither zone nor `Z`, different for each viewer              |
+| `time-in-gap`, `time-ambiguous`                             | A local time that a DST change skips or repeats                          |
+| `until-type`, `until-drops-last-day`                        | An `UNTIL` in the wrong form, or one that cuts off the last day          |
+| `dtstart-not-in-rule`                                       | A first occurrence that the rule does not generate                       |
+| `exdate-no-match`, `recurrence-id-no-match`                 | A cancellation or change that matches no occurrence                      |
+| `short-month-skip`                                          | "Monthly on the 31st" skips the shorter months it passes through         |
+| `end-before-start`, `duplicate-uid`, `unbounded-recurrence` | As named                                                                 |
 
 ## How it works
 
@@ -115,7 +116,7 @@ The expansion is tested against 39 examples printed in RFC 5545, 600 random rule
 - HOURLY, MINUTELY and SECONDLY rules, RFC 7529 (`RSCALE`), several RRULEs on one event, and the later occurrences of `RANGE=THISANDFUTURE` are not expanded. A finding says so whenever this applies.
 - A VTIMEZONE whose name is not an IANA name, such as "Eastern Standard Time", is used but not compared.
 - Only events (VEVENT) are examined, not tasks, journals or alarms.
-- Files up to 5 MB, and by default 10,000 occurrences per event.
+- Files up to 5 MB, and by default 10,000 occurrences per event. There is also a limit on the work for one file: about 650 daily events with 1,000 occurrences each. A file that needs more gets the error `not-evaluated` at the event where the check stopped. A smaller `--years` or `--max-occurrences`, or splitting the file, makes it fit.
 - The IANA data is the version in your Node.js, which every report names. For future dates, any version can become outdated.
 - icsdrift applies the standard. It has not been tested against particular calendar clients.
 

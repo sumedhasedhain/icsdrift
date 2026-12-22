@@ -37,10 +37,10 @@ async function api(path, init) {
   return body;
 }
 
-async function load() {
+async function load(selected = state.selected) {
   const id = ++request;
   $('main').setAttribute('aria-busy', 'true');
-  const query = new URLSearchParams({ zones: state.zones.join(',') });
+  const query = new URLSearchParams({ zones: state.zones.join(','), event: selected });
   if ($('from').value) query.set('from', $('from').value);
   try {
     const { source } = state;
@@ -58,6 +58,8 @@ async function load() {
     // A slower, older request must not replace a newer result.
     if (id !== request) return false;
     state.data = data;
+    if (selected !== state.selected) state.limit = PAGE;
+    state.selected = selected;
     showError();
     render();
     return true;
@@ -115,11 +117,8 @@ function render() {
         el('small', {}, tally(findings.filter(inEvent(event)))),
       );
       if (i === state.selected) button.setAttribute('aria-current', 'true');
-      button.addEventListener('click', () => {
-        state.selected = i;
-        state.limit = PAGE;
-        render();
-        $('event-title').focus();
+      button.addEventListener('click', async () => {
+        if (await load(i)) $('event-title').focus();
       });
       return el('li', {}, button);
     }),
@@ -226,7 +225,8 @@ const note = (row) =>
     .join('. ');
 
 function chart(event) {
-  if (event.rows.length === 0)
+  const { rows: allRows, more: goesOn } = state.data;
+  if (allRows.length === 0)
     return [el('p', {}, 'No occurrences from this date on. Choose an earlier date.')];
   const allDay = event.timing === 'date';
   const zones = allDay || state.zones.length === 0 ? [] : state.zones;
@@ -251,7 +251,7 @@ function chart(event) {
     );
 
   const body = el('tbody');
-  const rows = event.rows.slice(0, state.limit);
+  const rows = allRows.slice(0, state.limit);
   const folding = $('changes').checked;
   // Keep the row on either side of every change, and fold the run between them.
   const same = rows.map((row, i) => unchanged(row, rows[i - 1]));
@@ -299,14 +299,14 @@ function chart(event) {
   }
 
   const parts = [el('table', {}, el('thead', {}, head), body)];
-  if (event.rows.length > state.limit) {
+  if (allRows.length > state.limit) {
     const more = el('button', { type: 'button' }, 'Show more');
     more.addEventListener('click', () => {
       state.limit += PAGE;
       renderEvent();
     });
     parts.push(el('p', {}, more));
-  } else if (event.more) {
+  } else if (goesOn) {
     parts.push(
       el(
         'p',
@@ -345,13 +345,19 @@ function lane(reading, before, date) {
 
   const time = (local) =>
     `${local.slice(11, 16)}${local.slice(0, 10) === date ? '' : ` on ${local.slice(5, 10)}`}`;
+  const other = [
+    reading.ianaLocal && time(reading.ianaLocal),
+    reading.ianaEnd && `ends ${time(reading.ianaEnd)}`,
+  ]
+    .filter(Boolean)
+    .join(', ');
   const label = el(
     'span',
     { className: 'reading' },
     time(reading.local),
     ' ',
     el('small', {}, reading.offset ?? ''),
-    reading.ianaLocal && el('span', { className: 'other' }, `IANA ${time(reading.ianaLocal)}`),
+    other && el('span', { className: 'other' }, `IANA ${other}`),
   );
   // Put the label on the side of the pen that has room, clear of the event's length.
   const right = Math.max(at, reading.ianaLocal ? position(reading.ianaLocal) : 0);

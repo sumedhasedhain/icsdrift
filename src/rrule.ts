@@ -43,11 +43,17 @@ export class Budget {
   }
   spend(n: number): void {
     this.left -= n;
-    if (this.left < 0) throw new LimitError('the work limit for one file was reached');
+    if (this.left < 0)
+      throw new LimitError(
+        'the work limit for one file was reached. Use a smaller --years or --max-occurrences, or split the file',
+      );
   }
 }
 
-export class LimitError extends Error {}
+export class LimitError extends Error {
+  /** Where in the file the work stopped, if that is known. */
+  at?: { line: number; column: number };
+}
 
 const LISTS = {
   BYMONTH: ['byMonth', 1, 12, false],
@@ -61,6 +67,8 @@ const LISTS = {
 } as const;
 
 const MAX_TIMES_PER_DAY = 1440;
+/** The unit of the budget is roughly 0.1 microseconds. */
+const DAY_COST = { DAILY: 3, WEEKLY: 3, MONTHLY: 3, YEARLY: 6 };
 
 export function parseRule(text: string): ParsedRule {
   const errors: string[] = [];
@@ -97,7 +105,7 @@ export function parseRule(text: string): ParsedRule {
     } else if (name === 'BYDAY') {
       const days = value.split(',').map(parseByDay);
       if (days.includes(undefined)) errors.push(`BYDAY "${value}" is not a list of weekdays`);
-      else rule.byDay = days as ByDay[];
+      else rule.byDay = [...new Map((days as ByDay[]).map((d) => [`${d.n} ${d.day}`, d])).values()];
     } else if (name in LISTS) {
       const [key, min, max, signed] = LISTS[name as keyof typeof LISTS];
       const list = value.split(',').map((item) => {
@@ -168,10 +176,20 @@ export function* instances(
 ): Generator<number> {
   const startDay = Math.floor(start.wall / DAY) * DAY;
   const startDate = new Date(startDay);
-  const startYear = startDate.getUTCFullYear();
+  let startYear = startDate.getUTCFullYear();
+  if (rule.freq === 'YEARLY' && rule.byWeekNo) {
+    // Early January can belong to the last week of the year before, late December to week 1.
+    if (startDay < weekOne(startYear, rule.wkst)) startYear--;
+    else if (startDay >= weekOne(startYear + 1, rule.wkst)) startYear++;
+  }
   const startMonth = startDate.getUTCMonth();
   const times = timesOfDay(rule, start);
   const step = rule.interval;
+  // Every day examined is compared with the lists of the rule, so long lists cost more.
+  const lists = [rule.byDay, rule.byMonthDay, rule.byYearDay, rule.byWeekNo];
+  const listed = lists.reduce((n, list) => n + (list?.length ?? 0), 0);
+  const periodCost = Math.ceil(DAY_COST[rule.freq] * daysExamined(rule) * (1 + listed / 16));
+  budget.spend(10 + times.length);
 
   for (let k = 0; ; k++) {
     let first: number;
@@ -201,9 +219,13 @@ export function* instances(
     // A numbered week can begin up to three days before its year does.
     if (first - 3 * DAY > end || first > MAX_WALL) return;
 
+    budget.spend(periodCost + days.length * times.length);
     let set = days.flatMap((day) => times.map((time) => day + time));
-    budget.spend(PERIOD_COST[rule.freq] + set.length);
-    if (rule.bySetPos) set = set.filter((_, i) => inList(rule.bySetPos!, i + 1, set.length));
+    if (rule.bySetPos) {
+      const { length } = set;
+      const wanted = new Set(rule.bySetPos.map((n) => (n > 0 ? n - 1 : length + n)));
+      set = set.filter((_, i) => wanted.has(i));
+    }
     for (const wall of set) {
       if (wall > end) return;
       if (wall >= start.wall) yield wall;
@@ -211,8 +233,13 @@ export function* instances(
   }
 }
 
-/** Roughly the days examined to expand one period. */
-const PERIOD_COST = { DAILY: 1, WEEKLY: 7, MONTHLY: 31, YEARLY: 100 };
+/** The most days that are examined to expand one period. */
+function daysExamined({ freq, byMonth, byDay, byMonthDay, byYearDay, byWeekNo }: Rule): number {
+  if (freq !== 'YEARLY') return { DAILY: 1, WEEKLY: 7, MONTHLY: 31 }[freq];
+  if (byWeekNo) return 371;
+  if (byMonth) return 31 * byMonth.length;
+  return byDay || byMonthDay || byYearDay ? 366 : 31;
+}
 
 const MAX_WALL = wallOf(9999, 12, 31);
 
@@ -241,13 +268,12 @@ function limitsAllow(rule: Rule, day: number): boolean {
   return !rule.byDay || rule.byDay.some((b) => b.day === d.getUTCDay());
 }
 
+const MONTH_LENGTHS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+
 function monthLength(day: number): number {
   const d = new Date(day);
-  return (
-    (wallOf(d.getUTCFullYear(), d.getUTCMonth() + 2, 1) -
-      wallOf(d.getUTCFullYear(), d.getUTCMonth() + 1, 1)) /
-    DAY
-  );
+  const month = d.getUTCMonth();
+  return month === 1 ? yearLength(d.getUTCFullYear()) - 337 : MONTH_LENGTHS[month]!;
 }
 
 /** Whether a day is one of the BYDAY entries, numbered within a span of days (a month or a year). */
@@ -271,12 +297,20 @@ function monthDays(rule: Rule, first: number, startDayOfMonth: number): number[]
 function yearDays(rule: Rule, year: number, startDate: Date): number[] {
   const { byWeekNo, byYearDay, byDay } = rule;
   let { byMonth, byMonthDay } = rule;
+  // Whatever the rule leaves open comes from DTSTART.
+  const open = !byYearDay && !byMonthDay && !byDay;
+  if (open && !byWeekNo) {
+    byMonth ??= [startDate.getUTCMonth() + 1];
+    byMonthDay = [startDate.getUTCDate()];
+  }
   let days: number[];
   if (byWeekNo) {
     const firstWeek = weekOne(year, rule.wkst);
     const weeks = (weekOne(year + 1, rule.wkst) - firstWeek) / (7 * DAY);
-    days = range(firstWeek, weeks * 7).filter((_, i) =>
-      inList(byWeekNo, Math.floor(i / 7) + 1, weeks),
+    days = range(firstWeek, weeks * 7).filter(
+      (day, i) =>
+        inList(byWeekNo, Math.floor(i / 7) + 1, weeks) &&
+        (!open || weekday(day) === startDate.getUTCDay()),
     );
   } else if (byMonth) {
     days = [...byMonth]
@@ -286,27 +320,19 @@ function yearDays(rule: Rule, year: number, startDate: Date): number[] {
   } else {
     days = range(wallOf(year, 1, 1), yearLength(year));
   }
-  // Whatever the rule leaves open comes from DTSTART.
-  if (!byYearDay && !byMonthDay && !byDay) {
-    if (byWeekNo) days = days.filter((day) => weekday(day) === startDate.getUTCDay());
-    else {
-      byMonth ??= [startDate.getUTCMonth() + 1];
-      byMonthDay = [startDate.getUTCDate()];
-    }
-  }
   return days.filter((day) => {
     const d = new Date(day);
     const own = d.getUTCFullYear();
-    const newYear = wallOf(own, 1, 1);
     const month = d.getUTCMonth() + 1;
     if (byMonth && !byMonth.includes(month)) return false;
-    if (byYearDay && !inList(byYearDay, (day - newYear) / DAY + 1, yearLength(own))) return false;
+    if (byYearDay && !inList(byYearDay, (day - wallOf(own, 1, 1)) / DAY + 1, yearLength(own)))
+      return false;
     if (byMonthDay && !inList(byMonthDay, d.getUTCDate(), monthLength(day))) return false;
     // Numbers count within the month when BYMONTH is given, otherwise within the year (EID 1913).
     if (!byDay) return true;
     return rule.byMonth
       ? byDayMatches(byDay, day, wallOf(own, month, 1), monthLength(day))
-      : byDayMatches(byDay, day, newYear, yearLength(own));
+      : byDayMatches(byDay, day, wallOf(own, 1, 1), yearLength(own));
   });
 }
 

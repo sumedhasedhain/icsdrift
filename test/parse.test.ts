@@ -4,6 +4,7 @@ import * as fc from 'fast-check';
 import { analyze, MAX_BYTES } from '../src/analyze.ts';
 import { first, parse, unescapeText } from '../src/parse.ts';
 import type { Component } from '../src/parse.ts';
+import { Budget } from '../src/rrule.ts';
 import type { Finding, Report } from '../src/rules.ts';
 import { calendar, encode, options, rules, run, vevent } from './helpers.ts';
 
@@ -11,7 +12,7 @@ function read(bytes: Uint8Array): { roots: Component[]; findings: Finding[] } {
   const findings: Finding[] = [];
   const report: Report = (rule, { line, column }, message) =>
     findings.push({ rule, severity: 'error', message, line, column });
-  return { roots: parse(bytes, report), findings };
+  return { roots: parse(bytes, report, new Budget(1e9)), findings };
 }
 
 const latin1 = (text: string) => Buffer.from(text, 'latin1');

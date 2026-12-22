@@ -13,9 +13,9 @@ warning  time-in-gap              An occurrence falls in a skipped hour
 info     time-ambiguous           An occurrence falls in a repeated hour
 warning  dtstart-not-in-rule      DTSTART is not an occurrence of its own RRULE
 error    until-type               UNTIL has a different form from DTSTART
-info     until-drops-last-day     UNTIL is on a day with an occurrence, but earlier than it
+info     until-drops-last-day     UNTIL names a day but leaves out the occurrence on it
 warning  until-before-start       UNTIL is before DTSTART
-warning  short-month-skip         The rule skips months or years without that date
+warning  short-month-skip         The series skips months without that date
 info     unbounded-recurrence     The event repeats forever
 warning  empty-recurrence         Every occurrence is excluded
 error    exdate-no-match          An EXDATE removes nothing

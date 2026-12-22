@@ -210,7 +210,7 @@ test('TZID problems', () => {
 
 test('floating-time and utc-recurrence', () => {
   assert.deepEqual(rules(ny('DTSTART:20200106T090000')), ['floating-time']);
-  assert.deepEqual(rules(ny('DTSTART:20200106T140000Z', 'RRULE:FREQ=WEEKLY;COUNT=3')), [
+  assert.deepEqual(rules(ny('DTSTART:20200106T140000Z', 'RRULE:FREQ=WEEKLY;COUNT=20')), [
     'utc-recurrence',
   ]);
   assert.deepEqual(rules(ny('DTSTART:20200106T140000Z')), []);
@@ -299,7 +299,7 @@ test('until-drops-last-day and until-before-start', () => {
   const a = ny(`DTSTART${NY}20200106T090000`, 'RRULE:FREQ=WEEKLY;UNTIL=20200120T000000Z');
   assert.match(
     only(a, 'until-drops-last-day').message,
-    /before the occurrence at 2020-01-20 09:00/,
+    /The occurrence at 2020-01-20 09:00 is left out/,
   );
   const b = ny(`DTSTART${NY}20200106T090000`, 'RRULE:FREQ=WEEKLY;UNTIL=20190101T000000Z');
   only(b, 'until-before-start');
@@ -309,9 +309,9 @@ test('until-drops-last-day and until-before-start', () => {
 test('short-month-skip', () => {
   const skips = (start: string, rule: string) =>
     find(ny(`DTSTART${NY}${start}T090000`, `RRULE:${rule}`), 'short-month-skip')[0]?.message;
-  assert.match(skips('20200131', 'FREQ=MONTHLY;COUNT=5')!, /Day 31 .* Feb, Apr, Jun, Sep, Nov/);
-  assert.match(skips('20200129', 'FREQ=MONTHLY;COUNT=5')!, /Day 29 .* Feb outside leap years/);
-  assert.match(skips('20200229', 'FREQ=YEARLY;COUNT=5')!, /Feb outside leap years/);
+  assert.match(skips('20200131', 'FREQ=MONTHLY;COUNT=5')!, /Day 31 .* 2020-02, 2020-04, 2020-06, /);
+  assert.match(skips('20210129', 'FREQ=MONTHLY;COUNT=5')!, /Day 29 .* 2021-02, /);
+  assert.match(skips('20200229', 'FREQ=YEARLY;COUNT=5')!, /2021-02, 2022-02, 2023-02, so /);
   assert.equal(skips('20200131', 'FREQ=MONTHLY;INTERVAL=12;COUNT=3'), undefined);
   assert.equal(skips('20200131', 'FREQ=MONTHLY;BYMONTHDAY=-1;COUNT=3'), undefined);
   assert.equal(skips('20200128', 'FREQ=MONTHLY;COUNT=3'), undefined);

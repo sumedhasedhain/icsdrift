@@ -1,3 +1,4 @@
+import type { Budget } from './rrule.ts';
 import type { Report } from './rules.ts';
 
 export interface Position {
@@ -26,7 +27,7 @@ export interface Component extends Position {
  * Reads the components of an iCalendar stream. It never throws on bad input: it reports the problem
  * and continues, so that one broken line does not hide the rest of the file.
  */
-export function parse(bytes: Uint8Array, report: Report): Component[] {
+export function parse(bytes: Uint8Array, report: Report, budget: Budget): Component[] {
   // Unfolding works on bytes, because a fold may split a UTF-8 sequence (RFC 5545 3.1). In latin1
   // each byte is one character, so the text functions below are byte functions.
   let text = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString('latin1');
@@ -38,6 +39,8 @@ export function parse(bytes: Uint8Array, report: Report): Component[] {
 
   const roots: Component[] = [];
   const stack: Component[] = [];
+  /** How many components of each name are open, so that a stray END is recognised at once. */
+  const open = new Map<string, number>();
   const format = new LineFormat(report);
   let pieces: string[] = [];
   let firstLine = 0;
@@ -46,6 +49,7 @@ export function parse(bytes: Uint8Array, report: Report): Component[] {
     if (pieces.length === 0) return;
     const property = parseLine(pieces, firstLine, report, format);
     pieces = [];
+    budget.spend(10);
     if (!property) return;
     if (property.name === 'BEGIN') {
       const { line, column } = property;
@@ -53,8 +57,9 @@ export function parse(bytes: Uint8Array, report: Report): Component[] {
       const component: Component = { name, line, column, properties: [], children: [] };
       (stack.at(-1)?.children ?? roots).push(component);
       stack.push(component);
+      open.set(name, (open.get(name) ?? 0) + 1);
     } else if (property.name === 'END') {
-      close(stack, property, report);
+      close(stack, open, property, report);
     } else if (stack.length > 0) {
       stack.at(-1)!.properties.push(property);
     } else {
@@ -64,6 +69,7 @@ export function parse(bytes: Uint8Array, report: Report): Component[] {
 
   const lines = /([^\r\n]*)(\r\n|\n|\r|$)/g;
   for (let line = 1; lines.lastIndex < text.length; line++) {
+    budget.spend(5);
     const [, content, ending] = lines.exec(text) as unknown as [string, string, string];
     if (ending !== '\r\n' && ending !== '') format.bareEnding.add(line);
     if (content.length > 75) format.tooLong.add(line);
@@ -79,23 +85,31 @@ export function parse(bytes: Uint8Array, report: Report): Component[] {
     }
   }
   flush();
-  for (const open of stack)
-    report('structure', open, `BEGIN:${open.name} has no matching END:${open.name}.`);
+  for (const component of stack)
+    report(
+      'structure',
+      component,
+      `BEGIN:${component.name} has no matching END:${component.name}.`,
+    );
   format.finish();
   return roots;
 }
 
-function close(stack: Component[], end: Property, report: Report): void {
+/** Closes the innermost component of that name and everything still open inside it. */
+function close(stack: Component[], open: Map<string, number>, end: Property, report: Report): void {
   const name = end.value.trim().toUpperCase();
-  const index = stack.findLastIndex((c) => c.name === name);
-  if (index < 0) {
+  if (!open.get(name)) {
     report('structure', end, `END:${name} has no matching BEGIN:${name}.`);
     return;
   }
-  const closed = stack.splice(index);
-  for (const component of closed) component.endLine = end.line;
-  for (const open of closed.slice(1).reverse())
-    report('structure', open, `BEGIN:${open.name} is not closed before END:${name}.`);
+  // Each component is taken off once, so all calls together are linear in the size of the file.
+  for (;;) {
+    const component = stack.pop()!;
+    component.endLine = end.line;
+    open.set(component.name, open.get(component.name)! - 1);
+    if (component.name === name) return;
+    report('structure', component, `BEGIN:${component.name} is not closed before END:${name}.`);
+  }
 }
 
 /** Collects line-level problems and reports each kind once per file. */

@@ -156,6 +156,8 @@ export interface Row {
   ianaUtc?: string;
   /** Milliseconds from the file's reading to IANA's. */
   drift?: number;
+  /** The end by IANA, where it is off by something other than the start. */
+  ianaEnd?: string;
   written: string;
   kind: Occurrence['kind'];
   source: Occurrence['source'];
@@ -180,6 +182,8 @@ export function toRow(o: Occurrence, zone: Zone | undefined, allDay: boolean): R
     };
   const offsetAt = (utc: number) =>
     zone ? zone.offsetAt(utc) : utc === o.utc ? o.offset! : o.iana!.offset;
+  /** For an end that is not in the display zone, the zone of the event as IANA has it. */
+  const ianaOffsetAt = (utc: number) => (zone ?? o.from.zones?.iana)?.offsetAt(utc) ?? o.offset!;
   const local = o.utc + offsetAt(o.utc);
   const drift = o.iana ? o.iana.utc - o.utc : 0;
   return {
@@ -190,6 +194,10 @@ export function toRow(o: Occurrence, zone: Zone | undefined, allDay: boolean): R
     ...(o.endUtc !== undefined && {
       end: format(zone ? o.endUtc + zone.offsetAt(o.endUtc) : o.endWall!),
     }),
+    ...(o.ianaEndUtc !== undefined &&
+      o.ianaEndUtc - o.endUtc! !== drift && {
+        ianaEnd: format(o.ianaEndUtc + ianaOffsetAt(o.ianaEndUtc)),
+      }),
     ...(drift !== 0 && {
       ianaLocal: format(o.iana!.utc + offsetAt(o.iana!.utc)),
       ianaOffset: formatOffset(offsetAt(o.iana!.utc)),
@@ -257,6 +265,7 @@ export function expandText(results: FileResult[], range: Range): string {
         const notes = [
           row.drift &&
             `IANA: ${row.ianaLocal} ${row.ianaOffset} (${formatSpan(row.drift)} ${row.drift > 0 ? 'later' : 'earlier'})`,
+          row.ianaEnd && `IANA: ends ${row.ianaEnd}`,
           row.kind === 'gap' && `written ${row.written}, skipped by DST`,
           row.kind === 'overlap' && 'happens twice, first taken',
           row.source === 'RECURRENCE-ID' && 'changed occurrence',

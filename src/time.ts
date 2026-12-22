@@ -33,9 +33,10 @@ export interface DateValue {
 /** Largest UTC offset accepted. IANA data stays below 16 hours, including historical local mean time. */
 export const MAX_OFFSET = 16 * HOUR;
 
-/** Epoch milliseconds of a civil date. Date.UTC cannot be used directly: it maps years 0-99 to 19xx. */
+/** Epoch milliseconds of a civil date. Date.UTC maps years 0-99 to 19xx, so those take a slower way. */
 export function wallOf(y: number, month: number, d: number, h = 0, mi = 0, s = 0): number {
-  return new Date(0).setUTCFullYear(y, month - 1, d) + h * HOUR + mi * MINUTE + s * SECOND;
+  const day = y >= 100 ? Date.UTC(y, month - 1, d) : new Date(0).setUTCFullYear(y, month - 1, d);
+  return day + h * HOUR + mi * MINUTE + s * SECOND;
 }
 
 export function parseDateValue(text: string): DateValue | undefined {

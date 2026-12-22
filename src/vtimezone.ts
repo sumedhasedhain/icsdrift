@@ -18,6 +18,7 @@ interface Observance {
 
 /** Onsets are kept in memory, so they cost more than the days examined to find them. */
 const ONSET_COST = 50;
+const BLOCK_COST = 100;
 
 interface Onset {
   utc: number;
@@ -44,7 +45,7 @@ export class EmbeddedZone implements Zone {
     this.#budget = budget;
     let earliest = Infinity;
     for (const { start, dates, from } of observances)
-      for (const wall of [start.wall, ...dates]) earliest = Math.min(earliest, wall - from);
+      for (const wall of [start.wall].concat(dates)) earliest = Math.min(earliest, wall - from);
     this.coveredFrom = earliest;
   }
 
@@ -75,9 +76,11 @@ export class EmbeddedZone implements Zone {
   }
 
   #expand(o: Observance, end: number): Onset[] {
+    this.#budget.spend(ONSET_COST * (1 + o.dates.length));
     const walls = new Set([o.start.wall, ...o.dates]);
     for (const rule of o.rules) {
       const { until, count = Infinity } = rule;
+      this.#budget.spend(ONSET_COST);
       let n = 1;
       for (const wall of instances(rule, o.start, end + DAY, this.#budget)) {
         if (wall === o.start.wall) continue;
@@ -119,6 +122,7 @@ export function embeddedZone(
   }
   const observances: Observance[] = [];
   for (const block of blocks) {
+    budget.spend(BLOCK_COST + 10 * block.properties.length);
     const fail = (at: { line: number; column: number }, message: string) => {
       report('vtimezone-invalid', at, `VTIMEZONE ${tzid}: ${message}`);
       return undefined;

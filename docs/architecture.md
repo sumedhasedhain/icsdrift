@@ -42,7 +42,9 @@ The file's definition decides the times that are shown, because RFC 5545 makes i
 
 Occurrences are examined until `--years` after today or DTSTART, whichever is later, and further if an EXDATE or RECURRENCE-ID lies beyond. `exdate-no-match` is therefore a fact, not a guess. If a limit stops the expansion first, the finding is `not-evaluated`.
 
-Work is bounded in four ways: 5 MB per file, 10,000 occurrences per event (adjustable), a budget for all expansion in one file, and 1,000 findings. Each limit reports itself.
+Work is bounded in four ways: 5 MB per file, 10,000 occurrences per event (adjustable), a work budget for each file, and 1,000 findings. Each limit reports itself.
+
+The budget is one counter. Reading lines, building time zones, expanding rules and checking occurrences all spend from it, at a price that follows the measured cost, and the check stops with `not-evaluated` when it is used up. Work that would grow with the product of two sizes in the file, such as zones times occurrences, is done in one pass instead.
 
 ## Positions
 
@@ -50,6 +52,6 @@ Lines are unfolded as bytes before UTF-8 is decoded, because a fold may split a 
 
 ## Viewer
 
-`server.ts` answers on 127.0.0.1. It reads only the files named on the command line, or content posted by the page. All times are computed on the server, since the browser may have other time zone data. The page is one HTML file, one style sheet and one script without a build step, and puts calendar text on the page only as text.
+`server.ts` answers on 127.0.0.1. It reads only the files named on the command line, or content posted by the page, and sends the occurrences of one event at a time. All times are computed on the server, since the browser may have other time zone data. The page is one HTML file, one style sheet and one script without a build step, and puts calendar text on the page only as text.
 
 The chart is a table. Each cell is one day in one zone, with the time written next to the line, so nothing depends on seeing the drawing.

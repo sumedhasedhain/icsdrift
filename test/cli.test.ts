@@ -154,6 +154,8 @@ test('usage errors exit with 2 and say what to do', () => {
     [['explain', 'constructor'], /Unknown rule/],
     [['lint', sample], /Unknown command/],
     [['serve', join(dir, 'missing.ics')], /no such file/],
+    [['serve', '-'], /cannot use standard input/],
+    [['check', '-', '-'], /only once/],
   ];
   for (const [args, message] of cases) {
     const { status, stderr } = cli(args);

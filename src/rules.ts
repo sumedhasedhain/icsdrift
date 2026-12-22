@@ -78,7 +78,7 @@ export const RULES = {
   'utc-recurrence': {
     severity: 'warning',
     title: 'A repeating event is fixed to UTC',
-    why: 'The event stays at the same UTC time, so in every place that observes DST its local time moves by an hour twice a year.',
+    why: 'The event stays at the same UTC time, so where clocks change between two occurrences, its local time moves.',
     fix: 'Write DTSTART as local time with a TZID so that it keeps its local time.',
     reference: rfc('3.8.5.3'),
   },
@@ -112,8 +112,8 @@ export const RULES = {
   },
   'until-drops-last-day': {
     severity: 'info',
-    title: 'UNTIL is on a day with an occurrence, but earlier than it',
-    why: 'UNTIL is compared as an instant. An UNTIL of midnight UTC on the intended last day falls before the occurrence of that day, so the series ends one occurrence early.',
+    title: 'UNTIL names a day but leaves out the occurrence on it',
+    why: 'UNTIL is compared as an instant. Midnight on the intended last day, in UTC or in the zone of the event, is before the occurrence of that day, so the series ends one occurrence early.',
     fix: 'If that day should be included, set UNTIL to the start of the last occurrence in UTC.',
     reference: rfc('3.3.10'),
   },
@@ -126,7 +126,7 @@ export const RULES = {
   },
   'short-month-skip': {
     severity: 'warning',
-    title: 'The rule skips months or years without that date',
+    title: 'The series skips months without that date',
     why: 'A date that does not exist, such as 31 April or 29 February 2027, is left out. It is not moved to the last day of the month.',
     fix: 'For the last day of each month use BYMONTHDAY=-1.',
     reference: rfc('3.3.10'),

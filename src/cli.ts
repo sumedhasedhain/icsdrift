@@ -31,7 +31,7 @@ Usage
   icsdrift explain [RULE]   Explain a rule, or list all rules
   icsdrift serve [FILE...]  Open the timeline viewer on http://127.0.0.1:4104
 
-FILE may be "-" for standard input.
+FILE may be "-" for standard input, except with serve.
 
 Options for check
   --format text|json|sarif  Output format (default text)
@@ -106,6 +106,8 @@ function readInput(file: string): Uint8Array {
 }
 
 function readFiles(files: string[]): { file: string; bytes: Uint8Array }[] {
+  if (files.indexOf('-') !== files.lastIndexOf('-'))
+    throw new UsageError('Standard input ("-") can be given only once.');
   return files.map((file) => {
     try {
       const inside = relative(process.cwd(), file);
@@ -182,6 +184,10 @@ async function main(argv: string[]): Promise<number> {
     wholeNumber('max-occurrences', values['max-occurrences'], 100_000) ?? options.maxOccurrences;
 
   if (command === 'serve') {
+    if (args.includes('-'))
+      throw new UsageError(
+        'serve reads its files again on every request, so it cannot use standard input. Save the calendar to a file.',
+      );
     const port = wholeNumber('port', values.port, 65535) ?? 4104;
     readFiles(args); // Report an unreadable file now rather than in the browser.
     // Files are read again for each request, so that reloading the page shows the current content.

@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { request } from 'node:http';
 import type { IncomingHttpHeaders, Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import test, { after, before } from 'node:test';
 import { serve } from '../src/server.ts';
 import { calendar, encode, options, vevent } from './helpers.ts';
 
-const port = 4204;
+let port = 0;
 let server: Server;
 const bytes = encode(calendar(...vevent('DTSTART:20200106T140000Z')));
 
@@ -14,7 +15,8 @@ before(async () => {
     if (file === 'gone.ics') throw new Error('Cannot read gone.ics: no such file');
     return { file, bytes };
   };
-  server = await serve({ port, files: ['a.ics', 'gone.ics'], load, options });
+  server = await serve({ port: 0, files: ['a.ics', 'gone.ics'], load, options });
+  port = (server.address() as AddressInfo).port;
 });
 after(() => server.close());
 
@@ -80,9 +82,8 @@ test('serves only the files named at the start', async () => {
 test('analyses a posted calendar in the requested zones', async () => {
   const { status, body } = await post('/api/analysis?zones=Asia/Kathmandu,America/New_York', bytes);
   assert.equal(status, 200);
-  const [event] = JSON.parse(body).events;
   assert.deepEqual(
-    event.rows[0].readings.map((r: { local: string }) => r.local),
+    JSON.parse(body).rows[0].readings.map((r: { local: string }) => r.local),
     ['2020-01-06 19:45', '2020-01-06 09:00'],
   );
 });
@@ -105,4 +106,28 @@ test('a port in use is an error the caller can report', async () => {
     serve({ port, files: [], load: () => ({ file: '', bytes }), options }),
     /EADDRINUSE/,
   );
+});
+
+test('answers a malformed address with 400', async () => {
+  for (const path of ['//', 'http://[']) {
+    const { status, body } = await send(path);
+    assert.equal(status, 400, path);
+    assert.deepEqual(JSON.parse(body), { error: 'The address is not valid.' });
+  }
+});
+
+test('sends the occurrences of the chosen event only', async () => {
+  const two = encode(
+    calendar(
+      ...vevent('DTSTART:20200106T140000Z'),
+      ...vevent('DTSTART:20200107T140000Z').map((l) => l.replace('UID:1', 'UID:2')),
+    ),
+  );
+  const locals = async (event: string) =>
+    JSON.parse((await post(`/api/analysis?event=${event}`, two)).body).rows.map(
+      (r: { local: string }) => r.local,
+    );
+  assert.deepEqual(await locals('0'), ['2020-01-06 14:00']);
+  assert.deepEqual(await locals('1'), ['2020-01-07 14:00']);
+  for (const none of ['2', '-1', 'x']) assert.deepEqual(await locals(none), []);
 });

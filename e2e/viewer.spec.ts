@@ -89,6 +89,38 @@ test('opens a file, and shows calendar text as text', async ({ page }) => {
   expect(alerts).toEqual([]);
 });
 
+test('shows an end that IANA puts at another time', async ({ page }) => {
+  // New York with the rules from before 2007: on 8 March 2026 the file has no DST yet.
+  const block = (name: string, start: string, rule: string, from: string, to: string) => [
+    `BEGIN:${name}`,
+    `DTSTART:${start}`,
+    `RRULE:FREQ=YEARLY;${rule}`,
+    `TZOFFSETFROM:${from}`,
+    `TZOFFSETTO:${to}`,
+    `END:${name}`,
+  ];
+  await upload(
+    page,
+    'night.ics',
+    ics(
+      'BEGIN:VTIMEZONE',
+      'TZID:America/New_York',
+      ...block('STANDARD', '19671029T020000', 'BYMONTH=10;BYDAY=-1SU', '-0400', '-0500'),
+      ...block('DAYLIGHT', '19870405T020000', 'BYMONTH=4;BYDAY=1SU', '-0500', '-0400'),
+      'END:VTIMEZONE',
+      'BEGIN:VEVENT',
+      'UID:1',
+      'DTSTAMP:20260101T000000Z',
+      'SUMMARY:Night shift',
+      'DTSTART;TZID=America/New_York:20260307T220000',
+      'DTEND;TZID=America/New_York:20260308T060000',
+      'END:VEVENT',
+    ),
+  );
+  await expect(page.getByText('disagrees with IANA about the end of the event')).toBeVisible();
+  await expect(row(page, '2026-03-07')).toContainText('IANA ends 06:00 on 03-08');
+});
+
 test('empty and broken files are explained', async ({ page }) => {
   await upload(page, 'empty.ics', ics());
   await expect(page.getByText('This file has no events to show')).toBeVisible();
@@ -129,6 +161,7 @@ for (const width of [1280, 390])
     await page.setViewportSize({ width, height: 800 });
     for (const name of [/Transatlantic/, /Backup/, /Team breakfast/]) {
       await page.getByRole('button', { name }).click();
+      await expect(page.getByRole('heading', { name })).toBeVisible();
       await page.locator('.finding summary').first().click();
       const { violations } = await new AxeBuilder({ page }).analyze();
       expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(' ')}`)).toEqual(
