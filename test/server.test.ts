@@ -5,8 +5,7 @@ import test, { after, before } from 'node:test';
 import { serve } from '../src/server.ts';
 import { calendar, encode, options, vevent } from './helpers.ts';
 
-// Another port than the end-to-end tests, which may run at the same time.
-const port = 4205;
+const port = 4204;
 let server: Server;
 const bytes = encode(calendar(...vevent('DTSTART:20200106T140000Z')));
 
